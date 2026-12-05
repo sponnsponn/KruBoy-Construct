@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>KruBoy สร้างรูปเรขาคณิต</title>
+<style>
+/* VOICE: friendly classroom tool. IDEA: a geometry set laid on squared paper. PICTURE: the canvas itself.
+   COLOUR: white paper, KruBoy blue for UI, amber for instruments. TYPE: Sarabun. LAYOUT: canvas fills; tools bottom (portrait) or left (landscape). */
+:root{color-scheme:light;--blue:#1f5fd1;--bg:#eef2f9;--ink:#1d2433;--line:#d5dcea;--amber:#ffb020}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;font-family:"Sarabun","Noto Sans Thai","Leelawadee UI",system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+button,select,input{font:inherit;color:inherit}
+#app{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);height:100%}
+header{display:flex;align-items:center;gap:6px;padding:6px 8px;background:#fff;border-bottom:1px solid var(--line)}
+.brand{font-weight:800;color:var(--blue);font-size:18px;white-space:nowrap;line-height:1.1}
+.brand small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:110px;font-weight:500;color:#6a7590;font-size:11px}
+header .sp{flex:1}
+#taskSel{max-width:44vw;height:38px;padding:0 8px;border:1px solid #c8d2e4;border-radius:10px;background:#f7f9fd;font-size:14px}
+.hb{width:38px;height:38px;border-radius:10px;border:1px solid #c8d2e4;background:#f7f9fd;font-size:18px;font-weight:700;flex:0 0 auto}
+#task{background:#fff;border-bottom:1px solid var(--line);padding:6px 10px;font-size:14px;line-height:1.4}
+#task b{color:var(--blue)}
+#taskText{margin-bottom:5px}
+.trow{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.chip{border:1px solid #c8d2e4;background:#f7f9fd;border-radius:999px;padding:4px 12px;font-size:13.5px;min-height:34px}
+.chip.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+#stars{margin-left:auto;color:#f2a100;font-size:18px;letter-spacing:1px}
+#steps{margin:6px 0 0;padding-left:22px;display:none;color:#38425a}
+#steps.show{display:block}
+#stage{position:relative;overflow:hidden}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#readout,#mbox{position:absolute;left:50%;transform:translateX(-50%);background:rgba(29,36,51,.9);color:#fff;padding:5px 14px;border-radius:20px;font-size:15px;font-weight:600;pointer-events:none;display:none;white-space:nowrap}
+#readout{top:10px}#mbox{top:48px;background:rgba(138,59,209,.92)}
+#zoom{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px}
+.fb{width:44px;height:44px;border-radius:12px;border:1px solid #c8d2e4;background:#fff;font-size:20px;box-shadow:0 1px 3px rgba(0,0,0,.08);display:grid;place-items:center;padding:0}
+.fb svg{width:22px;height:22px}
+#ur{position:absolute;left:8px;bottom:8px;display:flex;gap:6px}
+#replayBar{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);display:none;gap:6px;background:rgba(29,36,51,.9);padding:6px;border-radius:14px}
+#replayBar button{min-width:54px;height:40px;border:0;border-radius:10px;background:#fff;font-weight:700}
+footer{background:#fff;border-top:1px solid var(--line);padding:5px 5px calc(5px + env(safe-area-inset-bottom))}
+.bar{display:flex;gap:4px;justify-content:center;overflow-x:auto;scrollbar-width:none;padding:2px}
+.bar::-webkit-scrollbar{display:none}
+.bar+.bar{margin-top:4px}
+.tb{flex:1 1 0;width:auto;max-width:76px;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:4px 2px;border:1px solid var(--line);border-radius:12px;background:#f7f9fd;font-size:11px;line-height:1.15;text-align:center}
+@media (max-width:420px){.tb{font-size:10px}.tb svg{width:22px;height:22px}}
+.tb svg{width:24px;height:24px;flex:0 0 auto}
+.tb.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.tb.inst.on{background:var(--amber);border-color:#e69800;color:var(--ink)}
+.dot{width:22px;height:22px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #aab4c8}
+@media (orientation:landscape) and (min-width:700px){
+  #app{grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr)}
+  header{grid-column:1/3}#task{grid-column:2}#stage{grid-column:2;grid-row:3}
+  footer{grid-column:1;grid-row:2/4;border-top:0;border-right:1px solid var(--line);overflow-y:auto;padding:6px}
+  .bar{display:grid;grid-template-columns:repeat(2,60px);overflow:visible}
+  .tb{width:60px;max-width:none}
+  .bar+.bar{margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}
+}
+.pop{position:fixed;z-index:20;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 28px rgba(20,30,60,.18);padding:10px;display:none}
+.pop h4{margin:2px 0 6px;font-size:13px;color:#6a7590;font-weight:600}
+.opts{display:grid;grid-template-columns:repeat(3,64px);gap:6px}.opts button{height:58px;border:1px solid #c8d2e4;border-radius:10px;background:#f7f9fd;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;gap:2px}.opts button.on{background:var(--blue);color:#fff;border-color:var(--blue)}.opts svg{width:30px;height:22px}
+.sws{display:grid;grid-template-columns:repeat(5,36px);gap:8px;margin-bottom:8px}
+.sw{width:36px;height:36px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px #c8d2e4;padding:0}
+.sw.on{box-shadow:0 0 0 3px var(--ink)}
+.seg{display:flex;gap:6px;margin-bottom:8px}
+.seg button{flex:1;min-width:56px;height:40px;border:1px solid #c8d2e4;border-radius:10px;background:#f7f9fd;display:grid;place-items:center}
+.seg button.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+.menu button{display:block;width:100%;text-align:left;border:0;background:none;padding:10px 12px;border-radius:8px;font-size:15px;min-height:44px}
+.menu button:hover{background:#f1f4fa}
+.ov{position:fixed;inset:0;background:rgba(10,15,30,.55);display:none;align-items:center;justify-content:center;padding:14px;z-index:30}
+.card{background:#fff;border-radius:18px;padding:16px;width:min(520px,100%);max-height:100%;overflow:auto}
+.card h3{margin:0 0 8px;font-size:20px;color:var(--blue)}
+.card p,.card li{font-size:15px;line-height:1.5}
+.card ul{padding-left:20px;margin:6px 0}
+.big{font-size:44px;color:#f2a100;text-align:center;letter-spacing:4px;margin:4px 0}
+.btns{display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap}
+.btns button{min-height:44px;padding:0 18px;border-radius:12px;border:1px solid #c8d2e4;background:#f7f9fd;font-size:15px}
+.btns button.pri{background:var(--blue);color:#fff;border-color:var(--blue)}
+.card input{width:100%;height:44px;border:1px solid #c8d2e4;border-radius:10px;padding:0 10px;font-size:16px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.grid2 label{font-size:14px}
+.res{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid #eef1f6;padding:6px 0;font-size:14.5px}
+.res span:last-child{color:#f2a100;white-space:nowrap}
+.res small{display:block;color:#6a7590}
+.help h4{margin:12px 0 4px;font-size:15px}
+#shotImg{max-width:100%;max-height:60vh;border:1px solid var(--line);border-radius:8px;display:block;margin:auto}
+#toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:8px 16px;border-radius:12px;font-size:14px;z-index:40;display:none;max-width:90vw;text-align:center}
+</style>
+</head>
+<body>
+<div id="app">
+<header>
+  <div class="brand">KruBoy<small data-i>สร้างรูปเรขาคณิต</small></div>
+  <div class="sp"></div>
+  <select id="taskSel" aria-label="เลือกโจทย์"></select>
+  <button class="hb" id="langBtn" aria-label="Language" style="font-size:14px">EN</button>
+  <button class="hb" id="helpBtn" aria-label="คู่มือ">?</button>
+  <button class="hb" id="menuBtn" aria-label="เมนู">⋯</button>
+</header>
+<div id="task">
+  <div id="taskText"></div>
+  <div class="trow">
+    <button class="chip" id="stepBtn" data-i>ขั้นตอน</button>
+    <button class="chip pri" id="checkBtn" data-i>ตรวจคำตอบ</button>
+    <button class="chip" id="replayBtn" data-i>เล่นซ้ำ ▶</button>
+    <span id="stars"></span>
+  </div>
+  <ol id="steps"></ol>
+</div>
+<div id="stage">
+  <canvas id="cv"></canvas>
+  <div id="readout"></div><div id="mbox"></div>
+  <div id="zoom">
+    <button class="fb" id="zin" aria-label="ซูมเข้า">＋</button>
+    <button class="fb" id="zout" aria-label="ซูมออก">－</button>
+    <button class="fb" id="zfit" aria-label="พอดีจอ" style="font-size:16px">⤢</button>
+  </div>
+  <div id="ur">
+    <button class="fb" id="undoB" aria-label="ย้อน"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button>
+    <button class="fb" id="redoB" aria-label="ทำซ้ำ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></svg></button>
+  </div>
+  <div id="replayBar"><button id="rpPause" data-i>หยุด</button><button id="rpSpeed">x1</button><button id="rpStop" data-i>ออก</button></div>
+</div>
+<footer>
+  <div class="bar">
+    <button class="tb" data-tool="move"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12M11 11.5V4a1.5 1.5 0 0 1 3 0v7.5M14 11V5.5a1.5 1.5 0 0 1 3 0V13M17 8.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1.5a6 6 0 0 1-4.6-2.2L4.6 15a1.6 1.6 0 0 1 2.4-2.1L8 14"/></svg><span data-i>เลื่อน</span></button>
+    <button class="tb" data-tool="point"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M7 7l10 10M17 7L7 17"/></svg><span data-i>จุด</span></button>
+    <button class="tb" data-tool="line"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20L20 4"/><circle cx="4" cy="20" r="2" fill="currentColor"/><circle cx="20" cy="4" r="2" fill="currentColor"/></svg><span data-i>เส้นตรง</span></button>
+    <button class="tb" data-tool="pen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 20l1-5L16 4l4 4L9 19z"/><path d="M14 6l4 4"/></svg><span data-i>ดินสอ</span></button>
+    <button class="tb" data-tool="erase"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 16l9-9 6 6-6 6H7z"/><path d="M12 19h9"/></svg><span data-i><span id="eraseLbl">ลบทั้งเส้น ▾</span></span></button>
+    <button class="tb" data-tool="mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V5M4 20h15"/><path d="M4 14h6v6"/><path d="M14 6l3 3M16 4l3 3"/></svg><span data-i>เครื่อง<br>หมาย ▾</span></button>
+    <button class="tb" data-tool="fill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 11l7-7 7 7-7 7z" fill="currentColor" fill-opacity=".25"/><path d="M19 15c0 0 2 2.5 2 4a2 2 0 0 1-4 0c0-1.5 2-4 2-4z"/></svg><span data-i>ระบายสี</span></button>
+    <button class="tb" data-tool="text"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg><span data-i>ข้อความ</span></button>
+  </div>
+  <div class="bar">
+    <button class="tb inst" data-inst="ruler"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="8" width="20" height="8" rx="1"/><path d="M5 8v3M8 8v2M11 8v3M14 8v2M17 8v3M20 8v2"/></svg><span data-i>ไม้บรรทัด</span></button>
+    <button class="tb inst" data-inst="comp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 1.5v3"/><circle cx="12" cy="6" r="1.8"/><path d="M11 7.5L5 21M13 7.5l5 11.5"/><path d="M17 15l2 7"/></svg><span data-i>วงเวียน</span></button>
+    <button class="tb inst" data-inst="prot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 18a10 10 0 0 1 20 0z"/><path d="M12 18l5-7M7 18a5 5 0 0 1 10 0"/></svg><span data-i>โปรแทรก<br>เตอร์</span></button>
+    <button class="tb inst" data-inst="sq45"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 21V3l18 18z"/><path d="M7 17V12.5l4.5 4.5z"/></svg><span data-i>ไม้ฉาก 45°</span></button>
+    <button class="tb inst" data-inst="sq60"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 21V9l20 12z"/><path d="M7 18v-3.5l6 3.5z"/></svg><span data-i>ไม้ฉาก 30°-60°</span></button>
+    <button class="tb" data-tool="measure"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 18L20 18M4 18L14 6"/><path d="M9 18a5 5 0 0 0-1.6-3.7"/></svg><span data-i>วัดเร็ว</span></button>
+    <button class="tb" id="styleBtn"><span class="dot" id="styleDot"></span><span data-i>สี/ขนาด</span></button>
+  </div>
+</footer>
+</div>
+
+<div class="pop" id="stylePop">
+  <h4 data-i>สีเส้น</h4><div class="sws" id="sws"></div>
+  <h4 data-i>ความหนาเส้น</h4><div class="seg" id="wseg"></div>
+  <h4 data-i>ลายเส้น</h4><div class="seg" id="dseg"><button data-d="0"><svg width="40" height="12"><line x1="4" y1="6" x2="36" y2="6" stroke="currentColor" stroke-width="2.5"/></svg></button><button data-d="1"><svg width="40" height="12"><line x1="4" y1="6" x2="36" y2="6" stroke="currentColor" stroke-width="2.5" stroke-dasharray="6 4"/></svg></button></div>
+</div>
+<div class="pop" id="optPop"></div>
+<div class="pop menu" id="menuPop">
+  <button data-m="settings" data-i>ตั้งค่า (กระดาษ · ไม้บรรทัด · แว่นขยาย)</button>
+  <button data-m="save" data-i>บันทึกเป็นรูปภาพ</button>
+  <button data-m="hideall" data-i>เก็บเครื่องมือทั้งหมด</button>
+  <button data-m="reset" data-i>เริ่มโจทย์นี้ใหม่</button>
+</div>
+<div class="ov" id="modal"><div class="card"><div id="mBody"></div><div class="btns" id="mBtns"></div></div></div>
+<div id="toast"></div>
+
+<script>
+{
+const EN={"เลื่อน": "Pan", "จุด": "Point", "เส้นตรง": "Line", "ดินสอ": "Pencil", "<span id=\"eraseLbl\">ลบทั้งเส้น ▾</span>": "<span id=\"eraseLbl\">Erase all ▾</span>", "เครื่อง<br>หมาย ▾": "Mark ▾", "ระบายสี": "Fill", "ข้อความ": "Text", "ไม้บรรทัด": "Ruler", "วงเวียน": "Compass", "โปรแทรก<br>เตอร์": "Protractor", "ไม้ฉาก 45°": "Set square 45°", "ไม้ฉาก 30°-60°": "Set square 30°-60°", "วัดเร็ว": "Measure", "สี/ขนาด": "Colour/size", "สร้างรูปเรขาคณิต": "Constructions", "ขั้นตอน": "Steps", "ตรวจคำตอบ": "Check answer", "เล่นซ้ำ ▶": "Replay ▶", "หยุด": "Pause", "ออก": "Exit", "สีเส้น": "Line colour", "ความหนาเส้น": "Line width", "ลายเส้น": "Line style", "ตั้งค่า (กระดาษ · ไม้บรรทัด · แว่นขยาย)": "Settings (paper · ruler · magnifier)", "บันทึกเป็นรูปภาพ": "Save as image", "เก็บเครื่องมือทั้งหมด": "Put away all tools", "เริ่มโจทย์นี้ใหม่": "Restart this task", "วาดอิสระ": "Free draw", "ใช้ไม้บรรทัด วงเวียน โปรแทรกเตอร์ และไม้ฉากได้ตามต้องการ": "Use the ruler, compass, protractor and set squares freely", "แตะปุ่มเครื่องมือด้านล่างเพื่อแสดงหรือเก็บ": "Tap a tool button below to show or put it away", "ใช้ 2 นิ้วจับไม้บรรทัด ไม้ฉาก หรือโปรแทรกเตอร์ เพื่อย้ายและหมุนพร้อมกัน": "Hold the ruler, set square or protractor with 2 fingers to move and rotate it at once", "วงเวียน: ลากปลายดินสอเพื่อกางรัศมี ลากด้ามจับด้านบนเพื่อหมุนเขียนส่วนโค้ง แตะรูปกุญแจเพื่อล็อกรัศมี": "Compass: drag the pencil to set the radius, drag the top handle to draw an arc, tap the padlock to lock the radius", "เลือก \"เส้นตรง\" แล้วลากชิดขอบไม้บรรทัดหรือไม้ฉากเพื่อลากเส้น": "Choose \"Line\" and drag along the edge of the ruler or set square to draw", "แบ่งครึ่งส่วนของเส้นตรง": "Bisect a line segment", "สร้าง<b>เส้นแบ่งครึ่งและตั้งฉาก</b>กับส่วนของเส้นตรง AB": "Construct the <b>perpendicular bisector</b> of segment AB", "กางวงเวียนให้รัศมียาวเกินครึ่งหนึ่งของ AB แล้วล็อกรัศมี": "Open the compass to more than half of AB and lock the radius", "วางเข็มที่ A เขียนส่วนโค้งทั้งด้านบนและด้านล่าง AB": "Put the needle on A and draw arcs above and below AB", "วางเข็มที่ B เขียนส่วนโค้งตัดกับส่วนโค้งเดิม": "Put the needle on B and draw arcs crossing the first ones", "ใช้ \"จุด\" แตะจุดตัดทั้งสองจุด": "Use \"Point\" to mark both intersections", "วางไม้บรรทัดผ่านจุดตัดทั้งสอง แล้วลากเส้นตรง": "Line the ruler up through both intersections and draw the line", "เส้นแบ่งครึ่งตั้งฉาก AB": "Perpendicular bisector of AB", "แบ่งครึ่งมุม": "Bisect an angle", "สร้าง<b>เส้นแบ่งครึ่งมุม</b> AOB": "Construct the <b>angle bisector</b> of AOB", "วางเข็มวงเวียนที่ O เขียนส่วนโค้งตัดแขนทั้งสองของมุม": "Put the needle on O and draw an arc crossing both arms", "ทำจุดที่จุดตัดบน OA และ OB": "Mark the intersections on OA and OB", "วางเข็มที่จุดตัดแต่ละจุด ใช้รัศมีเท่ากัน เขียนส่วนโค้งให้ตัดกันภายในมุม": "From each intersection, with equal radius, draw arcs that cross inside the angle", "ลากเส้นจาก O ผ่านจุดตัดนั้น": "Draw a line from O through that intersection", "เส้นแบ่งครึ่งมุม AOB": "Bisector of angle AOB", "เส้นตั้งฉากจากจุดภายนอก": "Perpendicular from a point", "สร้างเส้นจากจุด P ให้<b>ตั้งฉาก</b>กับเส้นตรง ℓ": "Draw a line from P <b>perpendicular</b> to line ℓ", "วางเข็มที่ P กางวงเวียนให้ส่วนโค้งตัดเส้น ℓ สองจุด": "Put the needle on P and draw an arc cutting ℓ twice", "ทำจุดที่จุดตัดทั้งสอง (X, Y)": "Mark both intersections (X, Y)", "วางเข็มที่ X และ Y ใช้รัศมีเท่ากัน เขียนส่วนโค้งตัดกันใต้เส้น ℓ": "From X and Y, with equal radius, draw arcs crossing below ℓ", "ลากเส้นจาก P ผ่านจุดตัดนั้น": "Draw a line from P through that intersection", "เส้นตั้งฉากผ่าน P": "Perpendicular through P", "เส้นตั้งฉากที่จุดบนเส้น": "Perpendicular at a point on a line", "สร้างเส้น<b>ตั้งฉาก</b>กับเส้น ℓ ที่จุด P": "Construct a line <b>perpendicular</b> to ℓ at point P", "วางเข็มที่ P เขียนส่วนโค้งตัดเส้น ℓ ทั้งสองข้างของ P": "Put the needle on P and draw arcs cutting ℓ on both sides of P", "ทำจุดที่จุดตัดทั้งสอง": "Mark both intersections", "กางวงเวียนให้กว้างขึ้น วางเข็มที่จุดตัดแต่ละจุด เขียนส่วนโค้งตัดกันเหนือ P": "Open the compass wider, and from each intersection draw arcs crossing above P", "เส้นตั้งฉากที่ P": "Perpendicular at P", "สร้างมุม 60°": "Construct 60°", "สร้าง<b>มุม 60°</b> ที่จุด O บนแขน OA": "Construct a <b>60° angle</b> at O on arm OA", "วางเข็มที่ O เขียนส่วนโค้งยาว ๆ ตัด OA ที่ X": "Put the needle on O and draw a long arc cutting OA at X", "ล็อกรัศมี วางเข็มที่ X เขียนส่วนโค้งตัดส่วนโค้งแรกที่ Y": "Lock the radius, put the needle on X and draw an arc cutting the first arc at Y", "ลากเส้นจาก O ผ่าน Y": "Draw a line from O through Y", "แขนของมุม 60°": "Arm of the 60° angle", "สร้างมุม 30°": "Construct 30°", "สร้าง<b>มุม 30°</b> ที่จุด O (สร้าง 60° แล้วแบ่งครึ่ง)": "Construct a <b>30° angle</b> at O (make 60°, then bisect)", "สร้างมุม 60° ที่ O ตามวิธีเดิม (ไม่ต้องลากแขนก็ได้)": "Construct 60° at O as before (no need to draw the arm)", "แบ่งครึ่งมุม 60° ด้วยวงเวียน": "Bisect the 60° angle with the compass", "ลากเส้นจาก O ผ่านจุดตัดที่ได้": "Draw a line from O through the new intersection", "แขนของมุม 30°": "Arm of the 30° angle", "สร้างมุม 90° และ 45°": "Construct 90° and 45°", "สร้าง<b>มุม 90°</b> ที่ O แล้ว<b>แบ่งครึ่ง</b>ให้ได้มุม 45°": "Construct a <b>90° angle</b> at O, then <b>bisect</b> it to get 45°", "ต่อเส้นไปทางซ้ายของ O ด้วยไม้บรรทัด": "Extend the line to the left of O with the ruler", "สร้างเส้นตั้งฉากที่ O ได้มุม 90°": "Construct the perpendicular at O to get 90°", "แบ่งครึ่งมุม 90° ได้มุม 45°": "Bisect the 90° angle to get 45°", "แขนของมุม 90°": "Arm of the 90° angle", "แขนของมุม 45°": "Arm of the 45° angle", "สร้างมุม 120°": "Construct 120°", "สร้าง<b>มุม 120°</b> ที่ O บนแขน OA": "Construct a <b>120° angle</b> at O on arm OA", "ต่อเส้นไปทางซ้ายของ O": "Extend the line to the left of O", "สร้างมุม 60° ด้านซ้าย (บนเส้นที่ต่อ) ด้วยวงเวียน": "Construct 60° on the left side (on the extension) with the compass", "มุมที่เหลือด้านขวาคือ 180° − 60° = 120°": "The remaining angle on the right is 180° − 60° = 120°", "แขนของมุม 120°": "Arm of the 120° angle", "สร้างมุม 135°": "Construct 135°", "สร้าง<b>มุม 135°</b> ที่ O บนแขน OA": "Construct a <b>135° angle</b> at O on arm OA", "สร้างเส้นตั้งฉากที่ O": "Construct the perpendicular at O", "แบ่งครึ่งมุม 90° ด้านซ้าย จะได้ 90° + 45° = 135°": "Bisect the left 90° angle: 90° + 45° = 135°", "แขนของมุม 135°": "Arm of the 135° angle", "สามเหลี่ยม ด้าน-ด้าน-ด้าน": "Triangle side-side-side", "สร้างสามเหลี่ยม ABC ที่ <b>AB = 7, BC = 5, CA = 6 ซม.</b>": "Construct triangle ABC with <b>AB = 7, BC = 5, CA = 6 cm</b>", "กางวงเวียน 6 ซม. (ดูตัวเลขบนจอ) วางเข็มที่ A เขียนส่วนโค้งเหนือ AB": "Open the compass to 6 cm (see the number on screen), needle on A, draw an arc above AB", "กางวงเวียน 5 ซม. วางเข็มที่ B เขียนส่วนโค้งตัดส่วนโค้งแรก": "Open the compass to 5 cm, needle on B, draw an arc crossing the first", "ทำจุดที่จุดตัด ตั้งชื่อเป็น C (แตะจุดด้วยเครื่องมือ \"เลื่อน\" เพื่อเปลี่ยนชื่อ)": "Mark the intersection and name it C (tap a point with \"Pan\" to rename it)", "ลากเส้น AC และ BC": "Draw AC and BC", "ด้าน CA = 6 ซม.": "Side CA = 6 cm", "ด้าน BC = 5 ซม.": "Side BC = 5 cm", "สามเหลี่ยม ด้าน-มุม-ด้าน": "Triangle side-angle-side", "สร้างสามเหลี่ยม ABC ที่ <b>AB = 6 ซม., ∠A = 50°, AC = 4.5 ซม.</b>": "Construct triangle ABC with <b>AB = 6 cm, ∠A = 50°, AC = 4.5 cm</b>", "วางจุดศูนย์กลางโปรแทรกเตอร์ที่ A ให้เส้นฐานทับ AB": "Put the protractor's centre on A with its baseline along AB", "ทำจุดที่ 50° แล้วลากเส้นจาก A ผ่านจุดนั้น": "Mark 50° and draw a line from A through it", "ใช้ไม้บรรทัดหรือวงเวียนวัด AC = 4.5 ซม. ทำจุด C": "Measure AC = 4.5 cm with the ruler or compass and mark C", "ลากเส้น BC": "Draw BC", "ด้าน AC": "Side AC", "ด้าน BC": "Side BC", "สามเหลี่ยม มุม-ด้าน-มุม": "Triangle angle-side-angle", "สร้างสามเหลี่ยม ABC ที่ <b>AB = 7 ซม., ∠A = 40°, ∠B = 65°</b>": "Construct triangle ABC with <b>AB = 7 cm, ∠A = 40°, ∠B = 65°</b>", "วางโปรแทรกเตอร์ที่ A วัด 40° แล้วลากแขนยาว ๆ": "Put the protractor on A, measure 40° and draw a long arm", "วางโปรแทรกเตอร์ที่ B วัด 65° แล้วลากแขนยาว ๆ": "Put the protractor on B, measure 65° and draw a long arm", "จุดที่แขนทั้งสองตัดกันคือ C": "Where the two arms cross is C", "แขนมุม A = 40°": "Arm of angle A = 40°", "แขนมุม B = 65°": "Arm of angle B = 65°", "เส้นขนาน": "Parallel line", "สร้างเส้นผ่านจุด P ให้<b>ขนาน</b>กับเส้น ℓ": "Draw a line through P <b>parallel</b> to ℓ", "วิธีไม้ฉาก: วางขอบไม้ฉากทับเส้น ℓ แล้ววางไม้บรรทัดชิดอีกขอบ": "Set square method: lay one edge of the set square on ℓ and put the ruler against another edge", "เลื่อนไม้ฉากไปตามไม้บรรทัด (ไม้ฉากจะติดขอบไม้บรรทัดเอง) จนขอบผ่าน P แล้วลากเส้น": "Slide the set square along the ruler (it sticks to the ruler edge) until its edge passes P, then draw", "วิธีวงเวียน: ลากเส้นตัดจาก P ไปยัง ℓ แล้วสร้างมุมที่ P ให้เท่ากับมุมที่จุดตัด": "Compass method: draw a transversal from P to ℓ, then copy the angle at the intersection onto P", "เส้นขนานผ่าน P": "Parallel through P", "วงกลมล้อมรอบสามเหลี่ยม": "Circumcircle of a triangle", "สร้าง<b>วงกลมล้อมรอบ</b>สามเหลี่ยม ABC (ผ่านทั้ง 3 จุดยอด)": "Construct the <b>circumcircle</b> of triangle ABC (through all 3 vertices)", "สร้างเส้นแบ่งครึ่งตั้งฉากของ AB": "Construct the perpendicular bisector of AB", "สร้างเส้นแบ่งครึ่งตั้งฉากของ BC": "Construct the perpendicular bisector of BC", "จุดตัดของสองเส้นคือจุดศูนย์กลาง O": "Their intersection is the centre O", "วางเข็มที่ O กางถึง A แล้วหมุนเขียนวงกลมเต็มวง": "Needle on O, open to A, and draw a full circle", "วงกลมล้อมรอบ": "Circumcircle", "วงกลมแนบในสามเหลี่ยม": "Incircle of a triangle", "สร้าง<b>วงกลมแนบใน</b>สามเหลี่ยม ABC (สัมผัสทั้ง 3 ด้าน)": "Construct the <b>incircle</b> of triangle ABC (touching all 3 sides)", "แบ่งครึ่งมุม A": "Bisect angle A", "แบ่งครึ่งมุม B": "Bisect angle B", "จุดตัดคือจุดศูนย์กลาง I": "The intersection is the centre I", "สร้างเส้นตั้งฉากจาก I ไปยัง AB เพื่อหารัศมี แล้วเขียนวงกลม": "Drop a perpendicular from I to AB to find the radius, then draw the circle", "วงกลมแนบใน": "Incircle", "หกเหลี่ยมด้านเท่า": "Regular hexagon", "สร้าง<b>รูปหกเหลี่ยมด้านเท่ามุมเท่า</b>ในวงกลม เริ่มที่จุด A": "Construct a <b>regular hexagon</b> in the circle, starting at A", "กางวงเวียนเท่ารัศมี (วางเข็มที่ O กางถึง A) แล้วล็อกรัศมี": "Set the compass to the radius (needle on O, open to A) and lock it", "วางเข็มที่ A เขียนส่วนโค้งตัดวงกลม ทำจุด": "Needle on A, draw an arc cutting the circle and mark the point", "ย้ายเข็มไปจุดใหม่ ทำซ้ำรอบวงกลมจนครบ 6 จุด": "Move the needle to the new point and repeat around the circle to get 6 points", "ลากเส้นเชื่อมจุดที่ติดกันให้ครบ 6 ด้าน": "Join neighbouring points to make 6 sides", "วัดมุมและความยาว": "Measure angles and lengths", "ใช้<b>โปรแทรกเตอร์</b>วัดมุมทั้งสาม และ<b>ไม้บรรทัด</b>วัดด้าน AB แล้วกด \"ตรวจคำตอบ\"": "Use the <b>protractor</b> to measure all three angles and the <b>ruler</b> to measure AB, then tap \"Check answer\"", "วางจุดศูนย์กลางโปรแทรกเตอร์ที่มุม หมุนเส้นฐานให้ทับแขนข้างหนึ่ง": "Put the protractor's centre on the vertex and turn the baseline onto one arm", "อ่านค่ามุมจากสเกลที่เริ่ม 0 บนแขนนั้น": "Read the angle on the scale that starts at 0 on that arm", "วางขีด 0 ของไม้บรรทัดที่ A อ่านความยาวถึง B": "Put the ruler's 0 mark on A and read the length to B", "หมุน ": "Rotate ", "หมุนเพื่อเขียนส่วนโค้ง · รัศมี ": "Rotate to draw an arc · radius ", " ซม.": " cm", "ล็อกรัศมี ": "Radius locked ", "รัศมี ": "Radius ", "ยาว ": "Length ", " ซม. · เขียนแล้ว ": " cm · drawn ", "ไม้บรรทัด · มุม ": "Ruler · angle ", "ติดขอบไม้บรรทัด — เลื่อนไปตามขอบได้": "Stuck to the ruler edge — slide along it", "มุม ": "Angle ", "ล็อกรัศมีวงเวียนแล้ว ": "Compass radius locked at ", "ปลดล็อกรัศมีแล้ว": "Radius unlocked", "วัดเร็ว: แตะจุดที่ 2 เพื่อวัดระยะ": "Measure: tap a 2nd point to measure distance", "ระยะ ": "Distance ", " · แตะใหม่เพื่อเริ่มวัดอีกครั้ง": " · tap again to start a new measurement", " · แตะจุดที่ 3 เพื่อวัดมุม": " · tap a 3rd point to measure an angle", "มุมคลาด": "angle off", "° · ห่างจุด": "° · distance from point", "ซม.": "cm", "ปลายเส้นคลาด": "endpoint off", "จุดศูนย์กลางคลาด": "centre off", "· รัศมีคลาด": "· radius off", " · ยังไม่ครบวง": " · not a full circle", "โหมดวาดอิสระไม่มีการตรวจ ลองเลือกโจทย์ด้านบน": "Free draw has no checking — pick a task above", "ยังไม่พบเส้นนี้": "This line was not found yet", "ยังไม่พบวงกลม": "No circle found yet", "ด้านของหกเหลี่ยม": "Sides of the hexagon", "พบด้านที่ถูกต้อง": "Correct sides found:", "จาก 6 ด้าน": "of 6", "พบรอยวงเวียน": "Compass marks found:", "รอย — การสร้างที่ถูกวิธีควรเห็นรอยวงเวียนอย่างน้อย": "— a proper construction should show at least", "รอย": "marks", "กรอกค่าที่วัดได้": "Enter your measurements", "∠A (องศา)": "∠A (degrees)", "∠B (องศา)": "∠B (degrees)", "∠C (องศา)": "∠C (degrees)", "AB (ซม.)": "AB (cm)", "ยกเลิก": "Cancel", "ตรวจ": "Check", "ยังไม่ได้กรอก": "Not entered", "คุณตอบ": "You answered", "· ค่าจริง": "· actual", "ยังไม่ถูก ลองดู \"ขั้นตอน\" แล้วทำใหม่นะ": "Not right yet — look at \"Steps\" and try again", "ใกล้แล้ว! ลองทำให้แม่นขึ้นอีกนิด": "Close! Try to be a bit more precise", "ดีมาก! เกือบสมบูรณ์": "Very good! Almost perfect", "ยอดเยี่ยม! สร้างได้ถูกต้องแม่นยำ": "Excellent! Accurate construction", "ผลการตรวจ": "Result", "ปิด": "Close", "ยังไม่มีขั้นตอนให้เล่นซ้ำ": "Nothing to replay yet", "ขั้นที่": "Step", "เล่นต่อ": "Resume", "เปลี่ยนชื่อจุด": "Rename point", "ลบจุดนี้": "Delete point", "บันทึก": "Save", "ชื่อนี้มีอยู่แล้ว": "That name is already used", "\" aria-label=\"สี": "\" aria-label=\"colour", "\" aria-label=\"ความหนา": "\" aria-label=\"width", "<h3>เริ่มโจทย์นี้ใหม่?</h3><p>เส้นที่วาดไว้ทั้งหมดจะถูกลบ (กด \"ย้อน\" เพื่อเอากลับได้)</p>": "<h3>Restart this task?</h3><p>Everything you drew will be cleared (tap \"Undo\" to get it back)</p>", "เริ่มใหม่": "Restart", "วิธีใช้": "How to use", "ไม้บรรทัด · ไม้ฉาก · โปรแทรกเตอร์": "Ruler · set squares · protractor", "ลากตัวเครื่องมือเพื่อย้าย ลากปุ่มวงกลม ⟳ เพื่อหมุน": "Drag a tool to move it, drag the round ⟳ button to rotate it", "ใช้ 2 นิ้วจับ": "Hold with 2 fingers", "เครื่องมือ เพื่อย้ายและหมุนไปพร้อมกันตามใจ": " to move and rotate a tool freely at once", "เครื่องมือจะดูดเข้าหาจุด และหมุนดูดเข้ามุม 15° หรือแนวที่ผ่านจุด": "Tools snap to points, and rotation snaps to 15° steps or to lines through points", "เลือก": "Choose", "แล้วลากชิดขอบเครื่องมือ เพื่อลากเส้นตามขอบ (บอกความยาว)": "and drag along a tool's edge to draw along it (shows the length)", "ไม้ฉากจะ": "The set square", "ติดขอบไม้บรรทัด": "sticks to the ruler edge", "เมื่อหมุนให้ขนานกัน แล้วเลื่อนไปตามขอบเพื่อลากเส้นขนานได้": "when rotated parallel, then slides along it to draw parallel lines", "ลาก": "Drag the", "ขาเข็ม": "needle leg", "เพื่อย้าย · ลาก": "to move · drag the", "ปลายดินสอ": "pencil", "เพื่อกางรัศมี": "to set the radius", "ด้ามจับสีส้ม": "orange handle", "ด้านบนเพื่อหมุนเขียนส่วนโค้ง": "at the top to draw an arc", "แตะ": "Tap the", "รูปกุญแจ": "padlock", "เพื่อล็อกรัศมี (ลากปลายดินสอได้โดยรัศมีไม่เปลี่ยน)": "to lock the radius (the pencil then moves without changing the radius)", "จุดและการวัด": "Points and measuring", ": แตะใกล้จุดตัด จุดจะดูดเข้าตำแหน่งตรงพอดี": ": tap near an intersection and the point snaps exactly onto it", "เครื่องมือ": "Tool", ": ลากจุดเพื่อย้าย แตะจุดเพื่อเปลี่ยนชื่อหรือลบ ลากพื้นที่ว่างเพื่อเลื่อนจอ": ": drag a point to move it, tap a point to rename or delete it, drag empty space to pan", ": แตะ 2 จุดวัดระยะ แตะ 3 จุดวัดมุม": ": tap 2 points for distance, 3 points for an angle", "เครื่องหมาย · ระบายสี · ข้อความ": "Marks · fill · text", "เครื่องหมาย": "Mark", ": แตะปุ่มอีกครั้งเพื่อเลือกแบบ — มุมฉาก/ส่วนโค้งมุม ให้แตะ": ": tap the button again to choose the type — right angle/angle arcs: tap", "ด้านในมุมใกล้จุดยอด": "inside the angle near the vertex", "· ขีดด้านเท่า/ลูกศรขนาน ให้แตะ": "· equal-side ticks/parallel arrows: tap", "บนเส้น": "on the line", "(วางกลางช่วงระหว่างจุดให้เอง)": "(placed mid-way between points automatically)", ": แตะในพื้นที่ที่มีเส้นล้อมรอบปิด": ": tap inside an area closed by lines", ": แตะที่ว่างเพื่อพิมพ์ แตะข้อความเดิมเพื่อแก้ · ใช้ \"เลื่อน\" ลากย้ายข้อความ": ": tap empty space to type, tap existing text to edit · use \"Pan\" to move text", "ลบ · สี · ตรวจ": "Erase · colour · check", "ยางลบ": "Eraser", ": แตะปุ่มอีกครั้งเพื่อเลือก ลบทั้งเส้น (แตะ) หรือลบบางส่วน (ลากผ่าน) และขนาดยางลบ": ": tap the button again to choose erase all (tap) or erase part (drag through) and eraser size", ": สี ความหนา และเส้นทึบ/เส้นประ": ": colour, width and solid/dashed lines", "แว่นขยาย": "Magnifier", "โผล่เหนือนิ้วตอนวางจุดหรือกางวงเวียน (ปิดได้ใน ⋯ → ตั้งค่า)": "appears above your finger when placing points or opening the compass (turn off in ⋯ → Settings)", "ให้ดาว 1–3 ดวงตามความแม่นยำ ·": "gives 1–3 stars for accuracy ·", "เล่นซ้ำ": "Replay", "แสดงการสร้างทีละขั้น": "shows the construction step by step", "ใช้ 2 นิ้วบนพื้นที่ว่างเพื่อซูม": "Pinch with 2 fingers on empty space to zoom", "เข้าใจแล้ว": "Got it", "มุมฉาก": "Right angle", "มุม 1 เส้น": "Angle ×1", "มุม 2 เส้น": "Angle ×2", "ด้านเท่า 1": "Equal ×1", "ด้านเท่า 2": "Equal ×2", "ด้านเท่า 3": "Equal ×3", "ขนาน 1": "Parallel ×1", "ขนาน 2": "Parallel ×2", "มุม 3 เส้น": "Angle ×3", "<h4>เลือกเครื่องหมาย</h4><div class=\"opts\">": "<h4>Choose a mark</h4><div class=\"opts\">", "<h4>แบบยางลบ</h4><div class=\"seg\"><button data-em=\"whole\" class=\"": "<h4>Eraser type</h4><div class=\"seg\"><button data-em=\"whole\" class=\"", "\">ลบทั้งเส้น</button><button data-em=\"part\" class=\"": "\">Erase all</button><button data-em=\"part\" class=\"", "\">ลบบางส่วน</button></div><h4>ขนาดยางลบ (ลบบางส่วน)</h4><div class=\"seg\">": "\">Erase part</button></div><h4>Eraser size (erase part)</h4><div class=\"seg\">", "เล็ก": "Small", "กลาง": "Medium", "ใหญ่": "Large", "ลบทั้งเส้น": "Erase all", "ลบบางส่วน": "Erase part", "ตั้งค่า": "Settings", "พื้นกระดาษ": "Paper", "ตาราง": "Grid", "เปล่า": "Blank", "เหลือง": "Yellow", "ความยาวไม้บรรทัด": "Ruler length", "อัตโนมัติ": "Auto", "30 ซม.": "30 cm", "แว่นขยายใต้นิ้ว": "Magnifier under finger", "เปิด": "On", "เสร็จ": "Done", "แก้ข้อความ": "Edit text", "เพิ่มข้อความ": "Add text", "\" placeholder=\"เช่น AB = 5 ซม.\">": "\" placeholder=\"e.g. AB = 5 cm\">", "ลบ": "Delete", "แตะบนเส้นตรงที่ต้องการใส่เครื่องหมาย": "Tap on the line you want to mark", "แตะด้านในมุม ใกล้จุดยอดของมุม": "Tap inside the angle, near its vertex", "ไม่พบแขนของมุมที่จุดนี้": "No angle arms found at this point", "มุมนี้ไม่ใช่ 90° (วัดได้ ": "This angle is not 90° (measured ", "แตะในพื้นที่ว่างที่มีเส้นล้อมรอบ": "Tap inside an empty area enclosed by lines", "พื้นที่ยังไม่ปิด — ลากเส้นให้ล้อมรอบก่อนระบายสี": "Area not closed — draw lines around it before filling", "บันทึกรูปลงโฟลเดอร์ Download แล้ว": "Image saved to Download", "<h3>บันทึกรูปภาพ</h3><p>กดค้างที่รูป (หรือคลิกขวา) แล้วเลือกบันทึกรูป</p><img id=\"shotImg\" alt=\"ภาพงานสร้างรูปเรขาคณิต\">": "<h3>Save image</h3><p>Long-press the image (or right-click) and choose save</p><img id=\"shotImg\" alt=\"Geometric construction image\">"};
+let lang=(()=>{try{return localStorage.getItem("kb-construct-lang")||"th"}catch(e){return "th"}})();
+const L=t=>lang==="en"&&EN[t]!==undefined?EN[t]:t;
+const CM=40, TAU=Math.PI*2, DEG=Math.PI/180;
+const $=id=>document.getElementById(id);
+const cv=$('cv'), ctx=cv.getContext('2d'), readout=$('readout'), mbox=$('mbox');
+let W=0,H=0,DPR=1,first=true;
+const view={s:1,ox:0,oy:0};
+let shapes=[], hist=[], fut=[];
+let color='#1d2433', lw=2, tool='move', eraseR=16, eraseMode='whole', markKind='right', dash=false, loupe=null, lastS={x:0,y:0}, lastType='mouse';
+const SET={ruler:'auto',paper:'grid',loupe:true};try{Object.assign(SET,JSON.parse(localStorage.getItem('kb-construct-set')||'{}'))}catch(e){}
+const saveSet=()=>{try{localStorage.setItem('kb-construct-set',JSON.stringify(SET))}catch(e){}};
+const IMG=new Map(),FD=new Map();function getImg(src){let im=IMG.get(src);if(!im){im=new Image();im.onload=()=>draw();im.src=src;IMG.set(src,im)}return im}
+const COLORS=['#1d2433','#7b8494','#1f5fd1','#e0322d','#1f8a3b','#e07b00','#8a3bd1','#e0409a','#00a3b5','#ffffff'];
+const INST={
+  ruler:{on:false,x:0,y:0,a:0,len:15*CM,w:1.6*CM},
+  comp:{on:false,cx:0,cy:0,r:3*CM,a:0,lock:false},
+  prot:{on:false,x:0,y:0,a:0,R:5*CM},
+  sq45:{on:false,x:0,y:0,a:0,Lx:8*CM,Ly:8*CM,fill:'rgba(140,225,185,.55)',stroke:'#2c8a5c'},
+  sq60:{on:false,x:0,y:0,a:0,Lx:9*CM,Ly:9*CM*Math.tan(30*DEG),fill:'rgba(255,185,215,.55)',stroke:'#b8457a'},
+};
+const ruler=INST.ruler, comp=INST.comp, prot=INST.prot;
+let action=null, preview=null, snapMark=null, eraserMark=null, mpts=[], replay=null, dragShape=null;
+const GIVEN='#1f5fd1';
+
+/* ================= geometry ================= */
+const mod=(a,m)=>((a%m)+m)%m;
+const nrm=a=>mod(a+Math.PI,TAU)-Math.PI;
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const V=(x,y)=>({x:x*CM,y:y*CM});
+function inArc(s,ang){if(Math.abs(s.sweep)>=TAU-1e-3)return true;const e=1e-6;return s.sweep>=0?mod(ang-s.a0,TAU)<=s.sweep+e:mod(s.a0-ang,TAU)<=-s.sweep+e}
+function segSeg(a,b){const d1x=a.x2-a.x1,d1y=a.y2-a.y1,d2x=b.x2-b.x1,d2y=b.y2-b.y1;const den=d1x*d2y-d1y*d2x;if(Math.abs(den)<1e-9)return[];const t=((b.x1-a.x1)*d2y-(b.y1-a.y1)*d2x)/den,u=((b.x1-a.x1)*d1y-(b.y1-a.y1)*d1x)/den;if(t<-1e-9||t>1+1e-9||u<-1e-9||u>1+1e-9)return[];return[{x:a.x1+t*d1x,y:a.y1+t*d1y}]}
+function segArc(sg,c){const dx=sg.x2-sg.x1,dy=sg.y2-sg.y1,fx=sg.x1-c.cx,fy=sg.y1-c.cy;const A=dx*dx+dy*dy,B=2*(fx*dx+fy*dy),C=fx*fx+fy*fy-c.r*c.r;const D=B*B-4*A*C;if(D<0||A<1e-9)return[];const sq=Math.sqrt(D),out=[];for(const t of [(-B-sq)/(2*A),(-B+sq)/(2*A)]){if(t<-1e-9||t>1+1e-9)continue;const p={x:sg.x1+t*dx,y:sg.y1+t*dy};if(inArc(c,Math.atan2(p.y-c.cy,p.x-c.cx)))out.push(p)}return out}
+function arcArc(a,b){const dx=b.cx-a.cx,dy=b.cy-a.cy,d=Math.hypot(dx,dy);if(d<1e-6||d>a.r+b.r+1e-6||d<Math.abs(a.r-b.r)-1e-6)return[];const l=(a.r*a.r-b.r*b.r+d*d)/(2*d),h=Math.sqrt(Math.max(0,a.r*a.r-l*l));const mx=a.cx+dx*l/d,my=a.cy+dy*l/d;const out=[];for(const sg of [1,-1]){const p={x:mx-sg*h*dy/d,y:my+sg*h*dx/d};if(inArc(a,Math.atan2(p.y-a.cy,p.x-a.cx))&&inArc(b,Math.atan2(p.y-b.cy,p.x-b.cx)))out.push(p)}return out}
+function intersections(){const cs=shapes.filter(s=>s.type==='seg'||s.type==='arc'),out=[];for(let i=0;i<cs.length;i++)for(let j=i+1;j<cs.length;j++){const a=cs[i],b=cs[j];out.push(...(a.type==='seg'&&b.type==='seg'?segSeg(a,b):a.type==='seg'?segArc(a,b):b.type==='seg'?segArc(b,a):arcArc(a,b)))}return out}
+function projSeg(s,p){const dx=s.x2-s.x1,dy=s.y2-s.y1,L=dx*dx+dy*dy;let t=L?((p.x-s.x1)*dx+(p.y-s.y1)*dy)/L:0;t=Math.max(0,Math.min(1,t));return{x:s.x1+t*dx,y:s.y1+t*dy}}
+function projArc(s,p){const ang=Math.atan2(p.y-s.cy,p.x-s.cx);if(inArc(s,ang))return{x:s.cx+s.r*Math.cos(ang),y:s.cy+s.r*Math.sin(ang)};const e1={x:s.cx+s.r*Math.cos(s.a0),y:s.cy+s.r*Math.sin(s.a0)},e2={x:s.cx+s.r*Math.cos(s.a0+s.sweep),y:s.cy+s.r*Math.sin(s.a0+s.sweep)};return dist(p,e1)<dist(p,e2)?e1:e2}
+function shapeDist(s,p){if(s.type==='tick'||s.type==='arrow')return Math.max(0,dist(s,p)-0.35*CM);if(s.type==='angmark')return Math.max(0,dist(s,p)-0.8*CM);if(s.type==='text')return textHit(s,p)?0:1e9;if(s.type==='fill')return 1e9;if(s.type==='point')return dist(s,p);if(s.type==='seg')return dist(projSeg(s,p),p);if(s.type==='arc')return dist(projArc(s,p),p);if(s.type==='path'){if(s.pts.length===1)return dist(s.pts[0],p);let m=1e9;for(let i=1;i<s.pts.length;i++){const a=s.pts[i-1],b=s.pts[i];m=Math.min(m,dist(projSeg({x1:a.x,y1:a.y,x2:b.x,y2:b.y},p),p))}return m}return 1e9}
+function keyPoints(){const out=[];for(const s of shapes){if(s===dragShape)continue;if(s.type==='point')out.push({x:s.x,y:s.y,k:'pt'});else if(s.type==='seg')out.push({x:s.x1,y:s.y1,k:'end'},{x:s.x2,y:s.y2,k:'end'})}return out}
+function snap(p,opt={}){const tol=16/view.s;let best=null,bd=tol;for(const q of keyPoints()){const d=dist(p,q);if(d<bd){bd=d;best=q}}if(best)return{x:best.x,y:best.y,k:best.k};for(const q of intersections()){const d=dist(p,q);if(d<bd){bd=d;best=q}}if(best)return{x:best.x,y:best.y,k:'x'};if(opt.onCurve){bd=11/view.s;for(const s of shapes){if(s===dragShape||(s.type!=='seg'&&s.type!=='arc'))continue;const q=s.type==='seg'?projSeg(s,p):projArc(s,p);const d=dist(p,q);if(d<bd){bd=d;best=q}}if(best)return{x:best.x,y:best.y,k:'on'}}return null}
+const snapPt=p=>snap(p);
+
+/* ================= tasks ================= */
+const P=(x,y,l)=>({type:'point',x:x*CM,y:y*CM,label:l,locked:true,color:GIVEN,w:2});
+const S=(a,b)=>({type:'seg',x1:a[0]*CM,y1:a[1]*CM,x2:b[0]*CM,y2:b[1]*CM,locked:true,color:GIVEN,w:2.4});
+const pol=(o,r,deg)=>[o[0]+r*Math.cos(-deg*DEG),o[1]+r*Math.sin(-deg*DEG)];
+const tri=(A,B,C,n='ABC')=>[S(A,B),S(B,C),S(C,A),P(...A,n[0]),P(...B,n[1]),P(...C,n[2])];
+const v2=a=>({x:a[0]*CM,y:a[1]*CM});
+function circumC(A,B,C){const d=2*(A.x*(B.y-C.y)+B.x*(C.y-A.y)+C.x*(A.y-B.y)),a2=A.x*A.x+A.y*A.y,b2=B.x*B.x+B.y*B.y,c2=C.x*C.x+C.y*C.y;return{x:(a2*(B.y-C.y)+b2*(C.y-A.y)+c2*(A.y-B.y))/d,y:(a2*(C.x-B.x)+b2*(A.x-C.x)+c2*(B.x-A.x))/d}}
+function inC(A,B,C){const a=dist(B,C),b=dist(A,C),c=dist(A,B),p=a+b+c,s=p/2;return{I:{x:(a*A.x+b*B.x+c*C.x)/p,y:(a*A.y+b*B.y+c*C.y)/p},r:Math.sqrt(s*(s-a)*(s-b)*(s-c))/s}}
+const angAt=(p,q,r)=>{let d=Math.abs(nrm(Math.atan2(q.y-p.y,q.x-p.x)-Math.atan2(r.y-p.y,r.x-p.x)));return d/DEG};
+const L0=(o,deg)=>({p:v2(o),ang:-deg*DEG});
+const MA=[-4,2],MB=[4.5,2],MC=[0.8,-2.6];
+const CT=[[-3.5,2.5],[3.5,2.5],[1,-2.5]], IT=[[-4,2.5],[4,2.5],[-1,-3]];
+const SSS_C=(()=>{const x=(36-25+49)/14,h=Math.sqrt(36-x*x);return[-3.5+x,2.5-h]})();
+const SAS_C=pol([-3,2.5],4.5,50);
+const ASA_C=pol([-3.5,2.5],7*Math.sin(65*DEG)/Math.sin(75*DEG),40);
+const HEX={o:[0,0.5],r:3.5};
+const TASKS=[
+ {id:'free',name:'วาดอิสระ',text:'ใช้ไม้บรรทัด วงเวียน โปรแทรกเตอร์ และไม้ฉากได้ตามต้องการ',steps:['แตะปุ่มเครื่องมือด้านล่างเพื่อแสดงหรือเก็บ','ใช้ 2 นิ้วจับไม้บรรทัด ไม้ฉาก หรือโปรแทรกเตอร์ เพื่อย้ายและหมุนพร้อมกัน','วงเวียน: ลากปลายดินสอเพื่อกางรัศมี ลากด้ามจับด้านบนเพื่อหมุนเขียนส่วนโค้ง แตะรูปกุญแจเพื่อล็อกรัศมี','เลือก "เส้นตรง" แล้วลากชิดขอบไม้บรรทัดหรือไม้ฉากเพื่อลากเส้น'],given:()=>[]},
+ {id:'perpbis',name:'แบ่งครึ่งส่วนของเส้นตรง',text:'สร้าง<b>เส้นแบ่งครึ่งและตั้งฉาก</b>กับส่วนของเส้นตรง AB',steps:['กางวงเวียนให้รัศมียาวเกินครึ่งหนึ่งของ AB แล้วล็อกรัศมี','วางเข็มที่ A เขียนส่วนโค้งทั้งด้านบนและด้านล่าง AB','วางเข็มที่ B เขียนส่วนโค้งตัดกับส่วนโค้งเดิม','ใช้ "จุด" แตะจุดตัดทั้งสองจุด','วางไม้บรรทัดผ่านจุดตัดทั้งสอง แล้วลากเส้นตรง'],given:()=>[S([-3.5,1],[3.5,1]),P(-3.5,1,'A'),P(3.5,1,'B')],check:{lines:[['เส้นแบ่งครึ่งตั้งฉาก AB',L0([0,1],90)]],arcs:2}},
+ {id:'angbis',name:'แบ่งครึ่งมุม',text:'สร้าง<b>เส้นแบ่งครึ่งมุม</b> AOB',steps:['วางเข็มวงเวียนที่ O เขียนส่วนโค้งตัดแขนทั้งสองของมุม','ทำจุดที่จุดตัดบน OA และ OB','วางเข็มที่จุดตัดแต่ละจุด ใช้รัศมีเท่ากัน เขียนส่วนโค้งให้ตัดกันภายในมุม','ลากเส้นจาก O ผ่านจุดตัดนั้น'],given:()=>{const A=pol([-3,2.5],7,0),B=pol([-3,2.5],7,64);return[S([-3,2.5],A),S([-3,2.5],B),P(-3,2.5,'O'),P(...A,'A'),P(...B,'B')]},check:{lines:[['เส้นแบ่งครึ่งมุม AOB',L0([-3,2.5],32)]],arcs:3}},
+ {id:'perpfrom',name:'เส้นตั้งฉากจากจุดภายนอก',text:'สร้างเส้นจากจุด P ให้<b>ตั้งฉาก</b>กับเส้นตรง ℓ',steps:['วางเข็มที่ P กางวงเวียนให้ส่วนโค้งตัดเส้น ℓ สองจุด','ทำจุดที่จุดตัดทั้งสอง (X, Y)','วางเข็มที่ X และ Y ใช้รัศมีเท่ากัน เขียนส่วนโค้งตัดกันใต้เส้น ℓ','ลากเส้นจาก P ผ่านจุดตัดนั้น'],given:()=>[S([-7,2],[7,2]),P(1,-2.5,'P')],check:{lines:[['เส้นตั้งฉากผ่าน P',L0([1,-2.5],90)]],arcs:3}},
+ {id:'perpat',name:'เส้นตั้งฉากที่จุดบนเส้น',text:'สร้างเส้น<b>ตั้งฉาก</b>กับเส้น ℓ ที่จุด P',steps:['วางเข็มที่ P เขียนส่วนโค้งตัดเส้น ℓ ทั้งสองข้างของ P','ทำจุดที่จุดตัดทั้งสอง','กางวงเวียนให้กว้างขึ้น วางเข็มที่จุดตัดแต่ละจุด เขียนส่วนโค้งตัดกันเหนือ P','ลากเส้นจาก P ผ่านจุดตัดนั้น'],given:()=>[S([-7,2],[7,2]),P(0,2,'P')],check:{lines:[['เส้นตั้งฉากที่ P',L0([0,2],90)]],arcs:3}},
+ {id:'ang60',name:'สร้างมุม 60°',text:'สร้าง<b>มุม 60°</b> ที่จุด O บนแขน OA',steps:['วางเข็มที่ O เขียนส่วนโค้งยาว ๆ ตัด OA ที่ X','ล็อกรัศมี วางเข็มที่ X เขียนส่วนโค้งตัดส่วนโค้งแรกที่ Y','ลากเส้นจาก O ผ่าน Y'],given:()=>[S([-3.5,2.5],[4,2.5]),P(-3.5,2.5,'O'),P(4,2.5,'A')],check:{lines:[['แขนของมุม 60°',L0([-3.5,2.5],60)]],arcs:2}},
+ {id:'ang30',name:'สร้างมุม 30°',text:'สร้าง<b>มุม 30°</b> ที่จุด O (สร้าง 60° แล้วแบ่งครึ่ง)',steps:['สร้างมุม 60° ที่ O ตามวิธีเดิม (ไม่ต้องลากแขนก็ได้)','แบ่งครึ่งมุม 60° ด้วยวงเวียน','ลากเส้นจาก O ผ่านจุดตัดที่ได้'],given:()=>[S([-3.5,2.5],[4,2.5]),P(-3.5,2.5,'O'),P(4,2.5,'A')],check:{lines:[['แขนของมุม 30°',L0([-3.5,2.5],30)]],arcs:3}},
+ {id:'ang45',name:'สร้างมุม 90° และ 45°',text:'สร้าง<b>มุม 90°</b> ที่ O แล้ว<b>แบ่งครึ่ง</b>ให้ได้มุม 45°',steps:['ต่อเส้นไปทางซ้ายของ O ด้วยไม้บรรทัด','สร้างเส้นตั้งฉากที่ O ได้มุม 90°','แบ่งครึ่งมุม 90° ได้มุม 45°'],given:()=>[S([-2,2.5],[5,2.5]),P(-2,2.5,'O'),P(5,2.5,'A')],check:{lines:[['แขนของมุม 90°',L0([-2,2.5],90)],['แขนของมุม 45°',L0([-2,2.5],45)]],arcs:4}},
+ {id:'ang120',name:'สร้างมุม 120°',text:'สร้าง<b>มุม 120°</b> ที่ O บนแขน OA',steps:['ต่อเส้นไปทางซ้ายของ O','สร้างมุม 60° ด้านซ้าย (บนเส้นที่ต่อ) ด้วยวงเวียน','มุมที่เหลือด้านขวาคือ 180° − 60° = 120°'],given:()=>[S([-1,2.5],[5,2.5]),P(-1,2.5,'O'),P(5,2.5,'A')],check:{lines:[['แขนของมุม 120°',L0([-1,2.5],120)]],arcs:2}},
+ {id:'ang135',name:'สร้างมุม 135°',text:'สร้าง<b>มุม 135°</b> ที่ O บนแขน OA',steps:['ต่อเส้นไปทางซ้ายของ O','สร้างเส้นตั้งฉากที่ O','แบ่งครึ่งมุม 90° ด้านซ้าย จะได้ 90° + 45° = 135°'],given:()=>[S([-1,2.5],[5,2.5]),P(-1,2.5,'O'),P(5,2.5,'A')],check:{lines:[['แขนของมุม 135°',L0([-1,2.5],135)]],arcs:4}},
+ {id:'sss',name:'สามเหลี่ยม ด้าน-ด้าน-ด้าน',text:'สร้างสามเหลี่ยม ABC ที่ <b>AB = 7, BC = 5, CA = 6 ซม.</b>',steps:['กางวงเวียน 6 ซม. (ดูตัวเลขบนจอ) วางเข็มที่ A เขียนส่วนโค้งเหนือ AB','กางวงเวียน 5 ซม. วางเข็มที่ B เขียนส่วนโค้งตัดส่วนโค้งแรก','ทำจุดที่จุดตัด ตั้งชื่อเป็น C (แตะจุดด้วยเครื่องมือ "เลื่อน" เพื่อเปลี่ยนชื่อ)','ลากเส้น AC และ BC'],given:()=>[S([-3.5,2.5],[3.5,2.5]),P(-3.5,2.5,'A'),P(3.5,2.5,'B')],check:{segs:[['ด้าน CA = 6 ซม.',[-3.5,2.5],SSS_C],['ด้าน BC = 5 ซม.',[3.5,2.5],SSS_C]],arcs:2}},
+ {id:'sas',name:'สามเหลี่ยม ด้าน-มุม-ด้าน',text:'สร้างสามเหลี่ยม ABC ที่ <b>AB = 6 ซม., ∠A = 50°, AC = 4.5 ซม.</b>',steps:['วางจุดศูนย์กลางโปรแทรกเตอร์ที่ A ให้เส้นฐานทับ AB','ทำจุดที่ 50° แล้วลากเส้นจาก A ผ่านจุดนั้น','ใช้ไม้บรรทัดหรือวงเวียนวัด AC = 4.5 ซม. ทำจุด C','ลากเส้น BC'],given:()=>[S([-3,2.5],[3,2.5]),P(-3,2.5,'A'),P(3,2.5,'B')],check:{segs:[['ด้าน AC',[-3,2.5],SAS_C],['ด้าน BC',[3,2.5],SAS_C]],arcs:0}},
+ {id:'asa',name:'สามเหลี่ยม มุม-ด้าน-มุม',text:'สร้างสามเหลี่ยม ABC ที่ <b>AB = 7 ซม., ∠A = 40°, ∠B = 65°</b>',steps:['วางโปรแทรกเตอร์ที่ A วัด 40° แล้วลากแขนยาว ๆ','วางโปรแทรกเตอร์ที่ B วัด 65° แล้วลากแขนยาว ๆ','จุดที่แขนทั้งสองตัดกันคือ C'],given:()=>[S([-3.5,2.5],[3.5,2.5]),P(-3.5,2.5,'A'),P(3.5,2.5,'B')],check:{lines:[['แขนมุม A = 40°',L0([-3.5,2.5],40)],['แขนมุม B = 65°',L0([3.5,2.5],115)]],arcs:0}},
+ {id:'parallel',name:'เส้นขนาน',text:'สร้างเส้นผ่านจุด P ให้<b>ขนาน</b>กับเส้น ℓ',steps:['วิธีไม้ฉาก: วางขอบไม้ฉากทับเส้น ℓ แล้ววางไม้บรรทัดชิดอีกขอบ','เลื่อนไม้ฉากไปตามไม้บรรทัด (ไม้ฉากจะติดขอบไม้บรรทัดเอง) จนขอบผ่าน P แล้วลากเส้น','วิธีวงเวียน: ลากเส้นตัดจาก P ไปยัง ℓ แล้วสร้างมุมที่ P ให้เท่ากับมุมที่จุดตัด'],given:()=>[S([-7,2.5],[7,2.5]),P(-1,-2,'P')],check:{lines:[['เส้นขนานผ่าน P',L0([-1,-2],0)]],arcs:0}},
+ {id:'circum',name:'วงกลมล้อมรอบสามเหลี่ยม',text:'สร้าง<b>วงกลมล้อมรอบ</b>สามเหลี่ยม ABC (ผ่านทั้ง 3 จุดยอด)',steps:['สร้างเส้นแบ่งครึ่งตั้งฉากของ AB','สร้างเส้นแบ่งครึ่งตั้งฉากของ BC','จุดตัดของสองเส้นคือจุดศูนย์กลาง O','วางเข็มที่ O กางถึง A แล้วหมุนเขียนวงกลมเต็มวง'],given:()=>tri(...CT),check:{circle:['วงกลมล้อมรอบ',()=>{const[A,B,C]=CT.map(v2);const c=circumC(A,B,C);return{c,r:dist(c,A)}}],arcs:4}},
+ {id:'incircle',name:'วงกลมแนบในสามเหลี่ยม',text:'สร้าง<b>วงกลมแนบใน</b>สามเหลี่ยม ABC (สัมผัสทั้ง 3 ด้าน)',steps:['แบ่งครึ่งมุม A','แบ่งครึ่งมุม B','จุดตัดคือจุดศูนย์กลาง I','สร้างเส้นตั้งฉากจาก I ไปยัง AB เพื่อหารัศมี แล้วเขียนวงกลม'],given:()=>tri(...IT),check:{circle:['วงกลมแนบใน',()=>{const[A,B,C]=IT.map(v2);const r=inC(A,B,C);return{c:r.I,r:r.r}}],arcs:4}},
+ {id:'hexagon',name:'หกเหลี่ยมด้านเท่า',text:'สร้าง<b>รูปหกเหลี่ยมด้านเท่ามุมเท่า</b>ในวงกลม เริ่มที่จุด A',steps:['กางวงเวียนเท่ารัศมี (วางเข็มที่ O กางถึง A) แล้วล็อกรัศมี','วางเข็มที่ A เขียนส่วนโค้งตัดวงกลม ทำจุด','ย้ายเข็มไปจุดใหม่ ทำซ้ำรอบวงกลมจนครบ 6 จุด','ลากเส้นเชื่อมจุดที่ติดกันให้ครบ 6 ด้าน'],given:()=>{const[ox,oy]=HEX.o;return[{type:'arc',cx:ox*CM,cy:oy*CM,r:HEX.r*CM,a0:0,sweep:TAU,locked:true,color:GIVEN,w:2},P(ox,oy,'O'),P(ox+HEX.r,oy,'A')]},check:{hex:true,arcs:4}},
+ {id:'measure',name:'วัดมุมและความยาว',text:'ใช้<b>โปรแทรกเตอร์</b>วัดมุมทั้งสาม และ<b>ไม้บรรทัด</b>วัดด้าน AB แล้วกด "ตรวจคำตอบ"',steps:['วางจุดศูนย์กลางโปรแทรกเตอร์ที่มุม หมุนเส้นฐานให้ทับแขนข้างหนึ่ง','อ่านค่ามุมจากสเกลที่เริ่ม 0 บนแขนนั้น','วางขีด 0 ของไม้บรรทัดที่ A อ่านความยาวถึง B'],given:()=>tri(MA,MB,MC),check:{measure:true}},
+];
+let task=TASKS[0];
+const sel=$('taskSel');
+function starsMap(){try{return JSON.parse(localStorage.getItem('kb-construct-stars')||'{}')}catch(e){return{}}}
+function fillSel(){const st=starsMap();sel.innerHTML=TASKS.map((t,i)=>`<option value="${i}">${i?i+'. ':''}${L(t.name)}${st[t.id]?' '+'★'.repeat(st[t.id]):''}</option>`).join('');sel.value=TASKS.indexOf(task)}
+
+/* ================= history / storage ================= */
+const state=()=>JSON.stringify(shapes);
+function push(){hist.push(state());if(hist.length>150)hist.shift();fut=[]}
+function undo(){if(replay||!hist.length)return;fut.push(state());shapes=JSON.parse(hist.pop());save();draw()}
+function redo(){if(replay||!fut.length)return;hist.push(state());shapes=JSON.parse(fut.pop());save();draw()}
+function nextLabel(){const used=new Set(shapes.filter(s=>s.type==='point').map(s=>s.label));for(let n=0;;n++)for(const c of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'){const l=c+(n?n:'');if(!used.has(l))return l}}
+function save(){try{localStorage.setItem('kb-construct-'+task.id,state())}catch(e){}}
+
+/* ================= view ================= */
+const toW=(sx,sy)=>({x:(sx-view.ox)/view.s,y:(sy-view.oy)/view.s});
+function fit(){view.s=Math.max(0.42,Math.min(1.5,Math.min(W/(17*CM),H/(12*CM))));view.ox=W/2;view.oy=H/2;draw()}
+function zoomAt(f,sx,sy){const ns=Math.max(0.25,Math.min(6,view.s*f));const w=toW(sx,sy);view.s=ns;view.ox=sx-w.x*ns;view.oy=sy-w.y*ns;draw()}
+function resize(){const r=cv.parentElement.getBoundingClientRect();if(!r.width)return;DPR=window.devicePixelRatio||1;const cx=W?toW(W/2,H/2):null;W=r.width;H=r.height;cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);if(first){first=false;fit()}else{if(cx){view.ox=W/2-cx.x*view.s;view.oy=H/2-cx.y*view.s}draw()}}
+const viewCenter=()=>toW(W/2,H/2);
+
+/* ================= instruments geometry ================= */
+const rU=()=>({ux:Math.cos(ruler.a),uy:Math.sin(ruler.a),nx:-Math.sin(ruler.a),ny:Math.cos(ruler.a)});
+function rLocal(p){const{ux,uy,nx,ny}=rU();const dx=p.x-ruler.x,dy=p.y-ruler.y;return{t:dx*ux+dy*uy,d:dx*nx+dy*ny}}
+function rHandle(){const{ux,uy,nx,ny}=rU();const t=ruler.len+0.5*CM+22/view.s,d=ruler.w/2;return{x:ruler.x+ux*t+nx*d,y:ruler.y+uy*t+ny*d,off:Math.atan2(d,t)}}
+function rulerEdge(){const{ux,uy,nx,ny}=rU();return{ox:ruler.x,oy:ruler.y,ux,uy,nx:-nx,ny:-ny,tmin:-0.5*CM,tmax:ruler.len+0.5*CM}}
+function cGeom(){const N={x:comp.cx,y:comp.cy},P={x:comp.cx+comp.r*Math.cos(comp.a),y:comp.cy+comp.r*Math.sin(comp.a)};const px=Math.sin(comp.a),py=-Math.cos(comp.a);const L=Math.max(5.5*CM,comp.r/2+1.5*CM),h=Math.sqrt(L*L-(comp.r/2)**2);const Hg={x:(N.x+P.x)/2+px*h,y:(N.y+P.y)/2+py*h};const top={x:Hg.x+px*0.55*CM,y:Hg.y+py*0.55*CM};const K={x:top.x+px*30/view.s,y:top.y+py*30/view.s};const f=0.5;const a1={x:Hg.x+(N.x-Hg.x)*f,y:Hg.y+(N.y-Hg.y)*f},a2={x:Hg.x+(P.x-Hg.x)*f,y:Hg.y+(P.y-Hg.y)*f};return{N,P,Hg,K,top,a1,a2,Lk:{x:(a1.x+a2.x)/2,y:(a1.y+a2.y)/2},px,py}}
+const pU=()=>({ux:Math.cos(prot.a),uy:Math.sin(prot.a),vx:Math.sin(prot.a),vy:-Math.cos(prot.a)});
+function pLocal(p){const{ux,uy,vx,vy}=pU();const dx=p.x-prot.x,dy=p.y-prot.y;return{lx:dx*ux+dy*uy,ly:dx*vx+dy*vy}}
+function pHandle(){const{ux,uy}=pU();const t=prot.R+24/view.s;return{x:prot.x+ux*t,y:prot.y+uy*t,off:0}}
+function sqFrame(q){const ux=Math.cos(q.a),uy=Math.sin(q.a),nx=-uy,ny=ux;return{ux,uy,nx,ny,V:(lx,ly)=>({x:q.x+ux*lx+nx*ly,y:q.y+uy*lx+ny*ly})}}
+function sqLocal(q,p){const f=sqFrame(q),dx=p.x-q.x,dy=p.y-q.y;return{lx:dx*f.ux+dy*f.uy,ly:dx*f.nx+dy*f.ny}}
+function sqInside(q,p){const l=sqLocal(q,p);return l.lx>=-2/view.s&&l.ly<=2/view.s&&l.lx/q.Lx+(-l.ly)/q.Ly<=1.01}
+function sqHandle(q){const f=sqFrame(q);const h=f.V(q.Lx+26/view.s,0);h.off=0;return h}
+function mkEdge(A,B,inside){const len=dist(A,B),ux=(B.x-A.x)/len,uy=(B.y-A.y)/len;let nx=-uy,ny=ux;if((inside.x-A.x)*nx+(inside.y-A.y)*ny>0){nx=-nx;ny=-ny}return{ox:A.x,oy:A.y,ux,uy,nx,ny,tmin:0,tmax:len}}
+function sqEdges(q){const f=sqFrame(q),V0=f.V(0,0),V1=f.V(q.Lx,0),V2=f.V(0,-q.Ly);return[mkEdge(V0,V1,V2),mkEdge(V0,V2,V1),mkEdge(V1,V2,V0)]}
+function allEdges(){const e=[];if(ruler.on)e.push(rulerEdge());for(const k of ['sq45','sq60'])if(INST[k].on)e.push(...sqEdges(INST[k]));return e}
+function edgeLocal(e,p){const dx=p.x-e.ox,dy=p.y-e.oy;return{t:dx*e.ux+dy*e.uy,d:dx*e.nx+dy*e.ny}}
+function edgeHit(p){let best=null,bd=1e9;for(const e of allEdges()){const l=edgeLocal(e,p);if(l.t>=e.tmin&&l.t<=e.tmax&&l.d>-10/view.s&&l.d<18/view.s&&Math.abs(l.d)<bd){bd=Math.abs(l.d);best=e}}return best}
+function eSnapT(e,t){let best=null,bd=12/view.s;for(const q of [...keyPoints(),...intersections()]){const l=edgeLocal(e,q);if(Math.abs(l.d)<4/view.s&&Math.abs(l.t-t)<bd){bd=Math.abs(l.t-t);best=l.t}}if(best!==null)return best;const mm=CM/10;t=Math.round(t/mm)*mm;return Math.max(e.tmin,Math.min(e.tmax,t))}
+function segDist(p,a,b){return dist(projSeg({x1:a.x,y1:a.y,x2:b.x,y2:b.y},p),p)}
+function snapLineAngle(o,a,period,tolPx){for(const q of [...keyPoints(),...intersections()]){const r=dist(o,q);if(r<0.6*CM)continue;const aq=Math.atan2(q.y-o.y,q.x-o.x);for(const c of period===Math.PI?[aq,aq+Math.PI]:[aq]){const df=nrm(a-c);if(Math.abs(Math.sin(df))*r<tolPx/view.s&&Math.cos(df)>0)return c}}const st=15*DEG,r=Math.round(a/st)*st;return Math.abs(a-r)<1.2*DEG?r:a}
+function sqSnapAngle(q,raw){if(ruler.on){const hyp=Math.atan2(-q.Ly,-q.Lx);for(const el of [0,-Math.PI/2,hyp]){const c=ruler.a-el;const df=nrm(raw-c);for(const k of [0,Math.PI,-Math.PI]){if(Math.abs(nrm(df-k))<2*DEG)return raw-nrm(df-k)}}}return snapLineAngle({x:q.x,y:q.y},raw,TAU,10)}
+function sqMagnet(q){if(!ruler.on)return false;const re=rulerEdge();for(const e of sqEdges(q)){const cross=e.ux*re.uy-e.uy*re.ux;if(Math.abs(cross)>2e-3)continue;const d=(e.ox-re.ox)*(-re.uy)+(e.oy-re.oy)*re.ux;if(Math.abs(d)<16/view.s){q.x-=d*(-re.uy);q.y-=d*re.ux;return true}}return false}
+const degStr=a=>{let d=mod(-a/DEG,360);d=Math.round(d*10)/10;if(d>=360)d-=360;return d};
+
+/* ================= pointer ================= */
+const ptrs=new Map();let pinch=null,skipUntilUp=false;
+function sxy(e){const r=cv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}}
+function show(t){readout.textContent=t;readout.style.display='block'}
+function hide(){readout.style.display='none'}
+function instAt(p){if(comp.on){const g=cGeom();if(dist(p,g.N)<22/view.s||segDist(p,g.N,g.Hg)<14/view.s||segDist(p,g.Hg,g.P)<14/view.s)return'comp'}
+  if(ruler.on){const l=rLocal(p);if(l.t>-0.5*CM&&l.t<ruler.len+0.5*CM&&l.d>-12/view.s&&l.d<=ruler.w)return'ruler'}
+  for(const k of ['sq45','sq60'])if(INST[k].on&&sqInside(INST[k],p))return k;
+  if(prot.on){const l=pLocal(p);if(l.ly>-0.4*CM&&l.lx*l.lx+l.ly*l.ly<=prot.R*prot.R)return'prot'}return null}
+function objPos(k){const o=INST[k];return k==='comp'?{x:o.cx,y:o.cy,a:o.a}:{x:o.x,y:o.y,a:o.a}}
+function setObj(k,x,y,a){const o=INST[k];if(k==='comp'){o.cx=x;o.cy=y}else{o.x=x;o.y=y;o.a=a}}
+cv.addEventListener('pointerdown',e=>{if(replay)return;try{cv.setPointerCapture(e.pointerId)}catch(_){}const s=sxy(e);ptrs.set(e.pointerId,s);lastS=s;lastType=e.pointerType;closePops();
+  if(ptrs.size===2){const startP=action&&action.sp?action.sp:null;cancel();const[a,b]=[...ptrs.values()];const wa=toW(a.x,a.y),wb=toW(b.x,b.y);
+    const k=(startP&&instAt(startP))||instAt(wa)||instAt(wb)||instAt({x:(wa.x+wb.x)/2,y:(wa.y+wb.y)/2});
+    if(k){pinch={inst:k,w0:[wa,wb],o0:objPos(k)};return}
+    pinch={d0:Math.hypot(a.x-b.x,a.y-b.y)||1,s0:view.s,w0:toW((a.x+b.x)/2,(a.y+b.y)/2)};return}
+  if(ptrs.size>2)return;skipUntilUp=false;begin(toW(s.x,s.y),s)});
+cv.addEventListener('pointermove',e=>{if(replay)return;
+  if(!ptrs.has(e.pointerId)){if(e.pointerType==='mouse'&&(tool==='point'||tool==='measure')){const s=sxy(e);snapMark=snap(toW(s.x,s.y),{onCurve:true});draw()}return}
+  const s=sxy(e);ptrs.set(e.pointerId,s);lastS=s;lastType=e.pointerType;
+  if(pinch&&ptrs.size>=2){const[a,b]=[...ptrs.values()];
+    if(pinch.inst){const q1=toW(a.x,a.y),q2=toW(b.x,b.y),[p1,p2]=pinch.w0;const da=pinch.inst==='comp'?0:nrm(Math.atan2(q2.y-q1.y,q2.x-q1.x)-Math.atan2(p2.y-p1.y,p2.x-p1.x));const m0={x:(p1.x+p2.x)/2,y:(p1.y+p2.y)/2},m1={x:(q1.x+q2.x)/2,y:(q1.y+q2.y)/2};const o=pinch.o0,dx=o.x-m0.x,dy=o.y-m0.y,c=Math.cos(da),sn=Math.sin(da);let na=o.a+da;const st=5*DEG,rr=Math.round(na/st)*st;if(pinch.inst!=='comp'&&Math.abs(na-rr)<0.6*DEG){na=rr}setObj(pinch.inst,m1.x+dx*c-dy*sn,m1.y+dx*sn+dy*c,na);if(pinch.inst!=='comp')show(L('หมุน ')+degStr(na)+'°');draw();return}
+    const d=Math.hypot(a.x-b.x,a.y-b.y),m={x:(a.x+b.x)/2,y:(a.y+b.y)/2};view.s=Math.max(0.25,Math.min(6,pinch.s0*d/pinch.d0));view.ox=m.x-pinch.w0.x*view.s;view.oy=m.y-pinch.w0.y*view.s;draw();return}
+  if(action&&!skipUntilUp)move(toW(s.x,s.y),s)});
+function up(e){if(!ptrs.has(e.pointerId))return;ptrs.delete(e.pointerId);if(pinch){if(ptrs.size<2){pinch=null;skipUntilUp=true;hide()}return}
+  if(ptrs.size===0){if(action&&!skipUntilUp)end();action=null;preview=null;dragShape=null;skipUntilUp=false;hide();eraserMark=null;loupe=null;if(tool!=='point'&&tool!=='measure')snapMark=null;draw()}}
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',e=>{ptrs.delete(e.pointerId);cancel();if(!ptrs.size)pinch=null});
+cv.addEventListener('wheel',e=>{e.preventDefault();const s=sxy(e);zoomAt(Math.exp(-e.deltaY*0.0015),s.x,s.y)},{passive:false});
+function cancel(){loupe=null;if(action&&action.restore)action.restore();action=null;preview=null;dragShape=null;eraserMark=null;hide();draw()}
+const keep=k=>{const sv=JSON.parse(JSON.stringify(INST[k]));return()=>Object.assign(INST[k],sv)};
+
+function begin(p,s){
+  const hs=22/view.s;
+  if(comp.on){const g=cGeom();
+    if(dist(p,g.Lk)<16/view.s){action={k:'clock',sp:p};return}
+    if(dist(p,g.K)<hs||dist(p,g.top)<14/view.s){const off=Math.atan2(g.K.y-g.N.y,g.K.x-g.N.x)-comp.a;action={k:'crot',sp:p,off,prev:comp.a,a0:comp.a,sweep:0,umin:0,umax:0,restore:keep('comp')};show(L('หมุนเพื่อเขียนส่วนโค้ง · รัศมี ')+(comp.r/CM).toFixed(1)+L(' ซม.'));return}
+    if(dist(p,g.P)<hs||segDist(p,g.P,lerp(g.P,g.Hg,0.55))<18/view.s){action={k:comp.lock?'cspin':'crad',sp:p,dx:g.P.x-p.x,dy:g.P.y-p.y,restore:keep('comp')};show((comp.lock?L('ล็อกรัศมี '):L('รัศมี '))+(comp.r/CM).toFixed(1)+L(' ซม.'));return}
+    if(dist(p,g.N)<hs||segDist(p,g.N,g.Hg)<12/view.s||segDist(p,g.Hg,g.P)<12/view.s||dist(p,g.Hg)<hs){action={k:'imove',inst:'comp',sp:p,p0:p,o0:objPos('comp'),restore:keep('comp')};return}
+  }
+  const hand=[['ruler',rHandle],['sq45',()=>sqHandle(INST.sq45)],['sq60',()=>sqHandle(INST.sq60)],['prot',pHandle]];
+  for(const[k,hf]of hand){if(!INST[k].on)continue;const h=hf();if(dist(p,h)<hs){action={k:'irot',inst:k,sp:p,off:h.off,restore:keep(k)};return}}
+  if(tool==='line'||tool==='pen'){const e=edgeHit(p);if(e){const t0=eSnapT(e,edgeLocal(e,p).t);action={k:'edraw',sp:p,e,t0,t1:t0};updEDraw();return}}
+  if(!['point','pen','erase','measure','fill','text','mark'].includes(tool)){const k=instAt(p);if(k&&k!=='comp'){action={k:'imove',inst:k,sp:p,p0:p,o0:objPos(k),restore:keep(k)};return}}
+  if(tool==='move'){const pt=shapes.find(sh=>sh.type==='point'&&!sh.locked&&dist(sh,p)<16/view.s)||[...shapes].reverse().find(sh=>sh.type==='text'&&textHit(sh,p));if(pt){action={k:'ptmove',s:pt,moved:false,p0:p,o0:{x:pt.x,y:pt.y}};return}action={k:'pan',s0:s,o0:{x:view.ox,y:view.oy}};return}
+  if(tool==='point'){snapMark=snap(p,{onCurve:true});action={k:'point',p};loupe=snapMark||p;draw();return}
+  if(tool==='mark'){addMark(p);return}
+  if(tool==='fill'){makeFill(p);return}
+  if(tool==='text'){const t=[...shapes].reverse().find(sh=>sh.type==='text'&&textHit(sh,p));editText(t,p);return}
+  if(tool==='measure'){const q=snap(p,{onCurve:true})||p;if(mpts.length>=3)mpts=[];mpts.push({x:q.x,y:q.y});updMeasure();draw();return}
+  if(tool==='line'){const a=snap(p)||p;action={k:'line',a:{x:a.x,y:a.y}};preview={type:'seg',x1:a.x,y1:a.y,x2:a.x,y2:a.y,color,w:lw,dash};draw();return}
+  if(tool==='pen'){action={k:'pen'};preview={type:'path',pts:[{x:p.x,y:p.y}],color,w:lw,dash};draw();return}
+  if(tool==='erase'&&eraseMode==='whole'){action={k:'erase',pushed:false};eraseAt(p);return}
+  if(tool==='erase'){action={k:'erase2',pushed:false};eraserMark=p;erasePart(p);return}
+}
+function updEDraw(){const a=action,e=a.e;preview={type:'seg',x1:e.ox+e.ux*a.t0,y1:e.oy+e.uy*a.t0,x2:e.ox+e.ux*a.t1,y2:e.oy+e.uy*a.t1,color,w:lw,dash};show(L('ยาว ')+(Math.abs(a.t1-a.t0)/CM).toFixed(1)+L(' ซม.'));draw()}
+function eraseAt(p){let idx=shapes.findIndex(s=>!s.locked&&shapeDist(s,p)<12/view.s);if(idx<0){for(let i=shapes.length-1;i>=0;i--)if(shapes[i].type==='fill'&&!shapes[i].locked&&fillHit(shapes[i],p)){idx=i;break}}if(idx>=0){if(!action.pushed){push();action.pushed=true}shapes.splice(idx,1);save();draw()}}
+function cutSeg(s,E,r){const dx=s.x2-s.x1,dy=s.y2-s.y1,fx=s.x1-E.x,fy=s.y1-E.y;const A=dx*dx+dy*dy,B=2*(fx*dx+fy*dy),C=fx*fx+fy*fy-r*r;if(A<1e-9)return C<=0?[]:null;const D=B*B-4*A*C;if(D<=0)return null;const sq=Math.sqrt(D),t1=(-B-sq)/(2*A),t2=(-B+sq)/(2*A);if(t2<=0||t1>=1)return null;const out=[],L=Math.sqrt(A),min=1.5/view.s;const mk=(a,b)=>({...s,x1:s.x1+dx*a,y1:s.y1+dy*a,x2:s.x1+dx*b,y2:s.y1+dy*b});if(t1>0&&t1*L>min)out.push(mk(0,t1));if(t2<1&&(1-t2)*L>min)out.push(mk(t2,1));return out}
+function cutArc(s,E,r){const d=Math.hypot(E.x-s.cx,E.y-s.cy),R=s.r;if(d<1e-9)return R<=r?[]:null;const v=(R*R+d*d-r*r)/(2*R*d);if(v>=1)return null;const dir=s.sweep>=0?1:-1,Sw=Math.min(Math.abs(s.sweep),TAU),full=Sw>=TAU-1e-3;let rem;
+  if(v<=-1)rem=[[0,TAU]];else{const w=Math.acos(v),uc=mod((Math.atan2(E.y-s.cy,E.x-s.cx)-s.a0)*dir,TAU);const a=uc-w,b=uc+w;rem=a<0?[[0,b],[a+TAU,TAU]]:b>TAU?[[a,TAU],[0,b-TAU]]:[[a,b]]}
+  rem=rem.map(([a,b])=>[Math.max(0,a),Math.min(Sw,b)]).filter(([a,b])=>b>a).sort((x,y)=>x[0]-y[0]);if(!rem.length)return null;
+  const kp=[];let c=0;for(const[a,b]of rem){if(a>c)kp.push([c,a]);c=Math.max(c,b)}if(c<Sw)kp.push([c,Sw]);
+  if(full&&kp.length>1&&kp[0][0]===0&&kp[kp.length-1][1]===Sw){const last=kp.pop();kp[0]=[last[0],Sw+kp[0][1]]}
+  const min=1.5/view.s/R;return kp.filter(([a,b])=>b-a>min).map(([a,b])=>({...s,a0:s.a0+dir*a,sweep:dir*(b-a)}))}
+function cutPath(s,E,r){let hit=false;const out=[];let cur=[];for(const q of s.pts){if(dist(q,E)<=r){hit=true;if(cur.length>1)out.push(cur);cur=[]}else cur.push(q)}if(!hit)return null;if(cur.length>1)out.push(cur);return out.map(pts=>({...s,pts}))}
+function erasePart(p){const r=eraseR/view.s;let changed=false;const next=[];for(const s of shapes){let res=null;if(!s.locked){if(s.type==='seg')res=cutSeg(s,p,r);else if(s.type==='arc')res=cutArc(s,p,r);else if(s.type==='path')res=cutPath(s,p,r);else if((s.type==='point'||s.type==='tick'||s.type==='arrow'||s.type==='angmark'||s.type==='text')&&shapeDist(s,p)<=r)res=[]}
+  if(res){if(!changed&&!action.pushed){push();action.pushed=true}changed=true;next.push(...res)}else next.push(s)}if(changed){shapes=next;save()}}
+function move(p,s){const a=action;
+  switch(a.k){
+  case 'pan':view.ox=a.o0.x+s.x-a.s0.x;view.oy=a.o0.y+s.y-a.s0.y;break;
+  case 'clock':return;
+  case 'crot':{const na=Math.atan2(p.y-comp.cy,p.x-comp.cx)-a.off;const d=nrm(na-a.prev);a.prev=na;a.sweep+=d;comp.a=na;a.umin=Math.min(a.umin,a.sweep);a.umax=Math.max(a.umax,a.sweep);if(a.umax-a.umin>TAU){if(a.sweep===a.umax)a.umin=a.umax-TAU;else a.umax=a.umin+TAU}const cov=a.umax-a.umin;preview={type:'arc',cx:comp.cx,cy:comp.cy,r:comp.r,a0:a.a0+a.umin,sweep:cov,color,w:lw,dash};show(L('รัศมี ')+(comp.r/CM).toFixed(1)+L(' ซม. · เขียนแล้ว ')+Math.round(cov/DEG)+'°');break}
+  case 'crad':{const tp={x:p.x+a.dx,y:p.y+a.dy},sp=snapPt(tp),q=sp||tp;let r=Math.hypot(q.x-comp.cx,q.y-comp.cy);if(!sp)r=Math.round(r/(CM/10))*(CM/10);comp.r=Math.min(r,15*CM);comp.a=Math.atan2(q.y-comp.cy,q.x-comp.cx);show(L('รัศมี ')+(comp.r/CM).toFixed(1)+L(' ซม.'));break}
+  case 'cspin':comp.a=Math.atan2(p.y+a.dy-comp.cy,p.x+a.dx-comp.cx);show(L('ล็อกรัศมี ')+(comp.r/CM).toFixed(1)+L(' ซม.'));break;
+  case 'imove':{const k=a.inst,n={x:a.o0.x+p.x-a.p0.x,y:a.o0.y+p.y-a.p0.y};setObj(k,n.x,n.y,a.o0.a);let mag=false;if(k==='sq45'||k==='sq60')mag=sqMagnet(INST[k]);if(!mag){const q=snapPt(n);if(q)setObj(k,q.x,q.y,a.o0.a)}if(k==='ruler')show(L('ไม้บรรทัด · มุม ')+degStr(ruler.a)+'°');else if(mag)show(L('ติดขอบไม้บรรทัด — เลื่อนไปตามขอบได้'));break}
+  case 'irot':{const k=a.inst,o=INST[k];const raw=Math.atan2(p.y-o.y,p.x-o.x)-a.off;o.a=k==='prot'?snapLineAngle({x:o.x,y:o.y},raw,Math.PI,10):k==='ruler'?snapLineAngle({x:o.x,y:o.y},raw,TAU,10):sqSnapAngle(o,raw);show(L('มุม ')+degStr(o.a)+'°');break}
+  case 'edraw':a.t1=eSnapT(a.e,edgeLocal(a.e,p).t);setLoupe(a,p);updEDraw();return;
+  case 'line':{const b=snap(p)||p;preview.x2=b.x;preview.y2=b.y;show(L('ยาว ')+(dist(a.a,b)/CM).toFixed(1)+L(' ซม.'));break}
+  case 'pen':{const last=preview.pts[preview.pts.length-1];if(dist(last,p)>1.5/view.s)preview.pts.push({x:p.x,y:p.y});break}
+  case 'erase':eraseAt(p);return;
+  case 'erase2':{const q=eraserMark||p,L=dist(q,p),st=eraseR/view.s/2,n=Math.max(1,Math.ceil(L/st));for(let i=1;i<=n;i++)erasePart({x:q.x+(p.x-q.x)*i/n,y:q.y+(p.y-q.y)*i/n});eraserMark=p;break}
+  case 'point':snapMark=snap(p,{onCurve:true});a.p=p;break;
+  case 'ptmove_':break;
+  case 'ptmove':{if(!a.moved&&dist(p,a.p0)<5/view.s)return;if(!a.moved){push();a.moved=true;dragShape=a.s}if(a.s.type==='text'){a.s.x=a.o0.x+p.x-a.p0.x;a.s.y=a.o0.y+p.y-a.p0.y;break}const q=snap(p,{onCurve:true})||p;a.s.x=q.x;a.s.y=q.y;snapMark=q.k?q:null;break}
+  }
+  setLoupe(a,p);draw()}
+function setLoupe(a,p){const pt=()=>({x:comp.cx+comp.r*Math.cos(comp.a),y:comp.cy+comp.r*Math.sin(comp.a)});switch(a.k){case 'point':loupe=snapMark||p;break;case 'crad':case 'cspin':case 'crot':loupe=pt();break;case 'imove':loupe=a.inst==='comp'?{x:comp.cx,y:comp.cy}:{x:INST[a.inst].x,y:INST[a.inst].y};break;case 'line':case 'edraw':loupe=preview?{x:preview.x2,y:preview.y2}:null;break;case 'ptmove':loupe=a.moved?{x:a.s.x,y:a.s.y}:null;break;default:loupe=null}}
+function end(){const a=action;
+  if(a.k==='clock'){comp.lock=!comp.lock;toast(comp.lock?L('ล็อกรัศมีวงเวียนแล้ว ')+(comp.r/CM).toFixed(1)+L(' ซม.'):L('ปลดล็อกรัศมีแล้ว'))}
+  else if(a.k==='crot'&&a.umax-a.umin>0.03){push();shapes.push({type:'arc',cx:comp.cx,cy:comp.cy,r:comp.r,a0:a.a0+a.umin,sweep:Math.min(TAU,a.umax-a.umin),color,w:lw,dash});save()}
+  else if((a.k==='edraw'||a.k==='line')&&preview&&Math.hypot(preview.x2-preview.x1,preview.y2-preview.y1)>3/view.s){push();shapes.push({...preview});save()}
+  else if(a.k==='pen'&&preview.pts.length>1){push();shapes.push(preview);save()}
+  else if(a.k==='point'){const sn=snap(a.p,{onCurve:true});if(!sn||sn.k!=='pt'){const q=sn||a.p;push();shapes.push({type:'point',x:q.x,y:q.y,label:nextLabel(),color,w:2});save()}snapMark=null}
+  else if(a.k==='ptmove'){if(a.moved)save();else if(a.s.type==='text')editText(a.s);else rename(a.s);snapMark=null}
+  else if(a.k==='erase2')draw();
+}
+function updMeasure(){if(mpts.length<2){mbox.textContent=L('วัดเร็ว: แตะจุดที่ 2 เพื่อวัดระยะ');mbox.style.display='block';return}const d1=dist(mpts[0],mpts[1])/CM;let t=L('ระยะ ')+d1.toFixed(2)+L(' ซม.');if(mpts.length===3){t=L('มุม ')+angAt(mpts[1],mpts[0],mpts[2]).toFixed(1)+'° · '+t+L(' · แตะใหม่เพื่อเริ่มวัดอีกครั้ง')}else t+=L(' · แตะจุดที่ 3 เพื่อวัดมุม');mbox.textContent=t;mbox.style.display='block'}
+
+/* ================= drawing ================= */
+function drawShape(s,partial){ctx.strokeStyle=s.color;ctx.fillStyle=s.color;ctx.lineWidth=(s.w||2)/view.s;ctx.lineCap='round';ctx.lineJoin='round';
+  if(s.dash)ctx.setLineDash([8/view.s,6/view.s]);else ctx.setLineDash([]);
+  if(s.type==='fill'){const im=getImg(s.src);if(im.complete&&im.naturalWidth){ctx.globalAlpha=.38;ctx.drawImage(im,s.x,s.y,s.w,s.h);ctx.globalAlpha=1}return}
+  if(s.type==='tick'||s.type==='arrow'){ctx.setLineDash([]);ctx.lineWidth=2/view.s;ctx.save();ctx.translate(s.x,s.y);ctx.rotate(s.ang);ctx.beginPath();const g=0.14*CM;for(let i=0;i<s.n;i++){const o=(i-(s.n-1)/2)*g;if(s.type==='tick'){ctx.moveTo(o,-0.2*CM);ctx.lineTo(o,0.2*CM)}else{ctx.moveTo(o*1.4-0.12*CM,-0.16*CM);ctx.lineTo(o*1.4+0.08*CM,0);ctx.lineTo(o*1.4-0.12*CM,0.16*CM)}}ctx.stroke();ctx.restore();return}
+  if(s.type==='angmark'){ctx.setLineDash([]);ctx.lineWidth=2/view.s;if(s.right){const q=0.45*CM,a1=s.a1,a2=s.a1+s.sw;const p1={x:s.x+q*Math.cos(a1),y:s.y+q*Math.sin(a1)},p2={x:s.x+q*Math.cos(a2),y:s.y+q*Math.sin(a2)};ctx.beginPath();ctx.moveTo(p1.x,p1.y);ctx.lineTo(p1.x+p2.x-s.x,p1.y+p2.y-s.y);ctx.lineTo(p2.x,p2.y);ctx.stroke()}else{for(let i=0;i<s.n;i++){ctx.beginPath();ctx.arc(s.x,s.y,(0.65+i*0.16)*CM,s.a1,s.a1+s.sw);ctx.stroke()}}return}
+  if(s.type==='text'){ctx.font=`600 ${s.size}px Sarabun,system-ui,sans-serif`;ctx.textAlign='left';ctx.textBaseline='middle';ctx.lineWidth=4/view.s;ctx.strokeStyle='#fff';ctx.setLineDash([]);ctx.strokeText(s.text,s.x,s.y);ctx.fillStyle=s.color==='#ffffff'?'#1d2433':s.color;ctx.fillText(s.text,s.x,s.y);return}
+  if(s.type==='seg'){ctx.beginPath();ctx.moveTo(s.x1,s.y1);ctx.lineTo(s.x2,s.y2);ctx.stroke()}
+  else if(s.type==='arc'){ctx.beginPath();ctx.arc(s.cx,s.cy,s.r,s.a0,s.a0+s.sweep,s.sweep<0);ctx.stroke()}
+  else if(s.type==='path'){ctx.beginPath();s.pts.forEach((q,i)=>i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y));ctx.stroke()}
+  else if(s.type==='point'){const r=4.5/view.s;ctx.lineWidth=2/view.s;ctx.beginPath();ctx.moveTo(s.x-r,s.y-r);ctx.lineTo(s.x+r,s.y+r);ctx.moveTo(s.x+r,s.y-r);ctx.lineTo(s.x-r,s.y+r);ctx.stroke();ctx.font=`700 ${16/view.s}px Sarabun,system-ui,sans-serif`;ctx.textAlign='left';ctx.textBaseline='bottom';ctx.lineWidth=4/view.s;ctx.strokeStyle='#fff';ctx.strokeText(s.label,s.x+6/view.s,s.y-5/view.s);ctx.fillStyle=s.color==='#ffffff'?'#1d2433':s.color;ctx.fillText(s.label,s.x+6/view.s,s.y-5/view.s)}ctx.setLineDash([])}
+function handle(x,y,fill){const r=14/view.s;ctx.beginPath();ctx.arc(x,y,r,0,TAU);ctx.fillStyle=fill;ctx.fill();ctx.lineWidth=1.5/view.s;ctx.strokeStyle='rgba(0,0,0,.35)';ctx.stroke();ctx.strokeStyle='#fff';ctx.lineWidth=2.2/view.s;ctx.beginPath();ctx.arc(x,y,r*0.5,-2.6,1.4);ctx.stroke();const ex=x+r*0.5*Math.cos(1.4),ey=y+r*0.5*Math.sin(1.4);ctx.beginPath();ctx.moveTo(ex,ey);ctx.lineTo(ex+r*0.4,ey+r*0.05);ctx.moveTo(ex,ey);ctx.lineTo(ex+r*0.12,ey-r*0.38);ctx.stroke()}
+function drawRuler(){ctx.save();ctx.translate(ruler.x,ruler.y);ctx.rotate(ruler.a);const L=ruler.len,w=ruler.w;
+  ctx.fillStyle='rgba(255,236,160,.82)';ctx.strokeStyle='#b8922a';ctx.lineWidth=1.2/view.s;ctx.beginPath();ctx.rect(-0.5*CM,0,L+CM,w);ctx.fill();ctx.stroke();
+  ctx.strokeStyle='#3b3016';for(let i=0;i<=L/(CM/10)+1e-6;i++){const x=i*CM/10,h=i%10===0?0.55*CM:i%5===0?0.4*CM:0.24*CM;ctx.lineWidth=(i%10===0?1.4:0.9)/view.s;ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke()}
+  ctx.fillStyle='#3b3016';ctx.font=`600 ${0.36*CM}px Sarabun,system-ui,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';for(let c=0;c<=L/CM;c++)ctx.fillText(c,c*CM,0.85*CM);ctx.font=`${0.3*CM}px system-ui`;ctx.fillText('cm',L-0.45*CM,1.25*CM);ctx.fillStyle='rgba(31,95,209,.85)';ctx.font=`800 ${0.32*CM}px system-ui`;ctx.fillText('KruBoy',L/2,1.27*CM);ctx.restore();
+  const h=rHandle();handle(h.x,h.y,'#e69800')}
+function drawSq(q,lbl){ctx.save();ctx.translate(q.x,q.y);ctx.rotate(q.a);const Lx=q.Lx,Ly=q.Ly;
+  ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(Lx,0);ctx.lineTo(0,-Ly);ctx.closePath();
+  const ins=1.4*CM,k=1-ins*(1/Lx+1/Ly+Math.hypot(1/Lx,1/Ly));if(k>0.15){ctx.moveTo(ins,-ins);ctx.lineTo(ins,-ins-(Ly*k));ctx.lineTo(ins+Lx*k,-ins);ctx.closePath()}
+  ctx.fillStyle=q.fill;ctx.fill('evenodd');ctx.strokeStyle=q.stroke;ctx.lineWidth=1.3/view.s;ctx.stroke();
+  ctx.strokeStyle='#1d2433';for(let i=1;i<Lx/(CM/10)-2;i++){const h=i%10===0?0.4*CM:i%5===0?0.28*CM:0.16*CM;ctx.lineWidth=(i%10===0?1.2:0.7)/view.s;const x=i*CM/10;ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,-h);ctx.stroke()}
+  ctx.fillStyle='#1d2433';ctx.font=`600 ${0.3*CM}px system-ui`;ctx.textAlign='center';ctx.textBaseline='middle';for(let c=1;c<Lx/CM-0.5;c++)ctx.fillText(c,c*CM,-0.65*CM);
+  ctx.font=`700 ${0.34*CM}px system-ui`;ctx.fillStyle=q.stroke;ctx.fillText(lbl[0],Lx-1.6*CM,-0.35*CM-0.1*CM);ctx.fillText(lbl[1],0.55*CM,-Ly+1.9*CM);ctx.strokeStyle=q.stroke;ctx.lineWidth=1/view.s;ctx.strokeRect(0.02*CM,-0.45*CM,0.43*CM,0.43*CM);
+  ctx.restore();const h=sqHandle(q);handle(h.x,h.y,q.stroke)}
+function drawProt(){ctx.save();ctx.translate(prot.x,prot.y);ctx.rotate(prot.a);const R=prot.R;
+  ctx.fillStyle='rgba(190,225,255,.6)';ctx.strokeStyle='#2a6fb0';ctx.lineWidth=1.2/view.s;ctx.beginPath();ctx.moveTo(-R,0.35*CM);ctx.lineTo(-R,0);ctx.arc(0,0,R,Math.PI,TAU);ctx.lineTo(R,0.35*CM);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.strokeStyle='#14385e';for(let d=0;d<=180;d++){const t=d*DEG,c=Math.cos(t),s=-Math.sin(t);const r0=R-(d%10===0?0.55*CM:d%5===0?0.38*CM:0.2*CM);ctx.lineWidth=(d%10===0?1.2:0.7)/view.s;ctx.beginPath();ctx.moveTo(c*R,s*R);ctx.lineTo(c*r0,s*r0);ctx.stroke()}
+  ctx.textAlign='center';ctx.textBaseline='middle';for(let d=0;d<=180;d+=10){const t=d*DEG,c=Math.cos(t),s=-Math.sin(t);ctx.save();ctx.font=`600 ${0.3*CM}px system-ui`;ctx.fillStyle='#14385e';ctx.translate(c*(R-0.8*CM),s*(R-0.8*CM));ctx.rotate(Math.PI/2-t);ctx.fillText(d,0,0);ctx.restore();ctx.save();ctx.font=`${0.25*CM}px system-ui`;ctx.fillStyle='#c0302b';ctx.translate(c*(R-1.2*CM),s*(R-1.2*CM));ctx.rotate(Math.PI/2-t);ctx.fillText(180-d,0,0);ctx.restore()}
+  ctx.strokeStyle='rgba(20,56,94,.5)';ctx.lineWidth=0.8/view.s;ctx.beginPath();ctx.arc(0,0,R-1.5*CM,Math.PI,TAU);ctx.stroke();
+  ctx.strokeStyle='#14385e';ctx.lineWidth=1.2/view.s;ctx.beginPath();ctx.moveTo(-R,0);ctx.lineTo(R,0);ctx.moveTo(0,0);ctx.lineTo(0,-0.6*CM);ctx.stroke();ctx.beginPath();ctx.arc(0,0,3/view.s,0,TAU);ctx.fillStyle='#c0302b';ctx.fill();ctx.restore();
+  const h=pHandle();handle(h.x,h.y,'#2a6fb0')}
+function leg(a,b,wd,fill){ctx.lineCap='round';ctx.strokeStyle='#111';ctx.lineWidth=wd+2.4/view.s;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();ctx.strokeStyle=fill;ctx.lineWidth=wd;ctx.stroke()}
+const lerp=(a,b,t)=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});
+function drawComp(){const g=cGeom(),k=1/view.s,lw0=0.28*CM;
+  ctx.strokeStyle='#666';ctx.lineWidth=1.2*k;ctx.setLineDash([4*k,3*k]);ctx.beginPath();ctx.moveTo(g.a1.x,g.a1.y);ctx.lineTo(g.a2.x,g.a2.y);ctx.stroke();ctx.setLineDash([]);
+  const nE=lerp(g.N,g.Hg,0.07);leg(g.Hg,nE,lw0,'#9b9cf5');ctx.strokeStyle='#888';ctx.lineWidth=2*k;ctx.beginPath();ctx.moveTo(nE.x,nE.y);ctx.lineTo(g.N.x,g.N.y);ctx.stroke();
+  const pc=lerp(g.P,g.Hg,0.32);leg(g.Hg,pc,lw0,'#9b9cf5');
+  const ptop=lerp(g.P,g.Hg,0.5),pb=lerp(g.P,g.Hg,0.09);leg(ptop,pb,0.36*CM,'#f2c94c');ctx.fillStyle='#fff';ctx.strokeStyle='#111';ctx.lineWidth=1.2*k;const dx=(g.Hg.x-g.P.x),dy=(g.Hg.y-g.P.y),L=Math.hypot(dx,dy),nx=-dy/L*0.18*CM,ny=dx/L*0.18*CM;ctx.beginPath();ctx.moveTo(pb.x+nx,pb.y+ny);ctx.lineTo(g.P.x,g.P.y);ctx.lineTo(pb.x-nx,pb.y-ny);ctx.closePath();ctx.fill();ctx.stroke();ctx.fillStyle=color==='#ffffff'?'#999':color;ctx.beginPath();ctx.arc(g.P.x,g.P.y,2.6*k,0,TAU);ctx.fill();
+  ctx.fillStyle='#111';ctx.save();ctx.translate(pc.x,pc.y);ctx.rotate(Math.atan2(dy,dx));ctx.fillRect(-0.15*CM,-0.32*CM,0.3*CM,0.64*CM);ctx.restore();
+  leg(g.Hg,g.top,0.22*CM,'#111');ctx.fillStyle='#111';ctx.beginPath();ctx.arc(g.Hg.x,g.Hg.y,0.4*CM,0,TAU);ctx.fill();ctx.fillStyle='#ddd';ctx.beginPath();ctx.arc(g.Hg.x,g.Hg.y,0.15*CM,0,TAU);ctx.fill();
+  ctx.strokeStyle='rgba(224,50,45,.25)';ctx.lineWidth=12*k;ctx.beginPath();ctx.arc(g.P.x,g.P.y,9*k,0,TAU);ctx.stroke();
+  handle(g.K.x,g.K.y,'#ff8a00');
+  const r=13*k;ctx.fillStyle=comp.lock?'#1f5fd1':'#fff';ctx.strokeStyle=comp.lock?'#1f5fd1':'#888';ctx.lineWidth=1.6*k;ctx.beginPath();ctx.arc(g.Lk.x,g.Lk.y,r,0,TAU);ctx.fill();ctx.stroke();
+  ctx.strokeStyle=comp.lock?'#fff':'#777';ctx.fillStyle=ctx.strokeStyle;ctx.lineWidth=1.8*k;ctx.beginPath();if(comp.lock)ctx.arc(g.Lk.x,g.Lk.y-2*k,4*k,Math.PI,0);else ctx.arc(g.Lk.x-3*k,g.Lk.y-3*k,4*k,Math.PI,-0.2);ctx.stroke();ctx.fillRect(g.Lk.x-5.5*k,g.Lk.y-2*k,11*k,8*k);
+  ctx.font=`700 ${13*k}px system-ui`;ctx.textAlign='center';ctx.textBaseline='top';ctx.lineWidth=4*k;ctx.strokeStyle='#fff';const tx=(g.N.x+g.P.x)/2,ty=(g.N.y+g.P.y)/2+6*k,lab=(comp.r/CM).toFixed(1)+' cm';ctx.strokeText(lab,tx,ty);ctx.fillStyle='#1d2433';ctx.fillText(lab,tx,ty)}
+function drawGrid(){const a=toW(0,0),b=toW(W,H),st=CM;if(SET.paper==='plain'||SET.paper==='yellow')return;if(SET.paper==='dots'){ctx.fillStyle='#b9c3d6';const r=1.6/view.s;for(let x=Math.floor(a.x/st)*st;x<=b.x;x+=st)for(let y=Math.floor(a.y/st)*st;y<=b.y;y+=st)ctx.fillRect(x-r,y-r,2*r,2*r);return}ctx.lineWidth=1/view.s;ctx.strokeStyle='#e6ebf3';ctx.beginPath();for(let x=Math.floor(a.x/st)*st;x<=b.x;x+=st){ctx.moveTo(x,a.y);ctx.lineTo(x,b.y)}for(let y=Math.floor(a.y/st)*st;y<=b.y;y+=st){ctx.moveTo(a.x,y);ctx.lineTo(b.x,y)}ctx.stroke()}
+function drawMeasure(){if(!mpts.length)return;const k=1/view.s;ctx.strokeStyle='#8a3bd1';ctx.fillStyle='#8a3bd1';ctx.lineWidth=1.8*k;ctx.setLineDash([6*k,4*k]);ctx.beginPath();mpts.forEach((q,i)=>i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y));ctx.stroke();ctx.setLineDash([]);for(const q of mpts){ctx.beginPath();ctx.arc(q.x,q.y,4*k,0,TAU);ctx.fill()}
+  if(mpts.length===3){const[A,O,B]=mpts;const a1=Math.atan2(A.y-O.y,A.x-O.x),a2=Math.atan2(B.y-O.y,B.x-O.x);const d=nrm(a2-a1);ctx.beginPath();ctx.arc(O.x,O.y,26*k,a1,a1+d,d<0);ctx.stroke()}}
+function curList(){if(!replay)return shapes;return[...replay.base,...replay.seq.slice(0,replay.i)]}
+function draw(){if(!W)return;ctx.setTransform(DPR,0,0,DPR,0,0);ctx.fillStyle=SET.paper==='yellow'?'#fffcd6':'#fff';ctx.fillRect(0,0,W,H);ctx.setTransform(DPR*view.s,0,0,DPR*view.s,DPR*view.ox,DPR*view.oy);
+  drawGrid();const list=curList();
+  for(const s of list)if(s.type==='fill')drawShape(s);
+  for(const s of list)if(s.type!=='point'&&s.type!=='fill'&&s.type!=='text')drawShape(s);
+  const pv=replay?replay.partial:preview;if(pv)drawShape(pv);
+  for(const s of list)if(s.type==='point'||s.type==='text')drawShape(s);
+  drawMeasure();
+  if(prot.on)drawProt();if(INST.sq60.on)drawSq(INST.sq60,['30°','60°']);if(INST.sq45.on)drawSq(INST.sq45,['45°','45°']);if(ruler.on)drawRuler();if(comp.on)drawComp();
+  if(snapMark){ctx.strokeStyle=snapMark.k==='pt'?'#1f8a3b':'#e0322d';ctx.lineWidth=2/view.s;ctx.beginPath();ctx.arc(snapMark.x,snapMark.y,9/view.s,0,TAU);ctx.stroke()}
+  if(eraserMark){ctx.fillStyle='rgba(224,50,45,.12)';ctx.strokeStyle='rgba(224,50,45,.7)';ctx.lineWidth=1.5/view.s;ctx.beginPath();ctx.arc(eraserMark.x,eraserMark.y,eraseR/view.s,0,TAU);ctx.fill();ctx.stroke()}
+  drawLoupe();updButtons()}
+function drawLoupe(){if(!loupe||!SET.loupe||lastType==='mouse'||replay)return;ctx.setTransform(DPR,0,0,DPR,0,0);const z=2.5,R=58,c={x:loupe.x*view.s+view.ox,y:loupe.y*view.s+view.oy};let lx=Math.max(R+4,Math.min(W-R-4,lastS.x)),ly=lastS.y-R-60;if(ly<R+4)ly=lastS.y+R+60;
+  ctx.save();ctx.beginPath();ctx.arc(lx,ly,R,0,TAU);ctx.fillStyle='#fff';ctx.fill();ctx.clip();ctx.drawImage(cv,(c.x-R/z)*DPR,(c.y-R/z)*DPR,2*R/z*DPR,2*R/z*DPR,lx-R,ly-R,2*R,2*R);ctx.strokeStyle='rgba(224,50,45,.8)';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(lx-10,ly);ctx.lineTo(lx+10,ly);ctx.moveTo(lx,ly-10);ctx.lineTo(lx,ly+10);ctx.stroke();ctx.restore();ctx.strokeStyle='#1d2433';ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(lx,ly,R,0,TAU);ctx.stroke()}
+
+/* ================= checking ================= */
+const userSegs=()=>shapes.filter(s=>s.type==='seg'&&!s.locked&&Math.hypot(s.x2-s.x1,s.y2-s.y1)>=1.2*CM);
+const userArcs=()=>shapes.filter(s=>s.type==='arc'&&!s.locked);
+const starsOf=e=>e==null?0:e<=1?3:e<=2.5?2:e<=5?1:0;
+function lineErr(t){let best=null;for(const s of userSegs()){const a=Math.atan2(s.y2-s.y1,s.x2-s.x1);let ae=Math.abs(nrm(a-t.ang));ae=Math.min(ae,Math.PI-ae)/DEG;const de=dist(projSeg(s,t.p),t.p)/CM;const e=Math.max(ae/1.5,de/0.15);if(!best||e<best.e)best={e,txt:`${L('มุมคลาด')} ${ae.toFixed(1)}${L('° · ห่างจุด')} ${de.toFixed(2)} ${L('ซม.')}`}}return best}
+function segErr(P,Q){let best=null;for(const s of userSegs()){const a={x:s.x1,y:s.y1},b={x:s.x2,y:s.y2};const d=Math.min(Math.max(dist(a,P),dist(b,Q)),Math.max(dist(a,Q),dist(b,P)))/CM;if(!best||d<best.d)best={d,e:d/0.15,txt:`${L('ปลายเส้นคลาด')} ${d.toFixed(2)} ${L('ซม.')}`}}return best}
+function circErr(c,r){let best=null;for(const s of userArcs()){const ce=dist({x:s.cx,y:s.cy},c)/CM,re=Math.abs(s.r-r)/CM;const cov=Math.abs(s.sweep)/DEG;let e=Math.max(ce,re)/0.15;if(cov<300)e=Math.max(e,2.6);if(!best||e<best.e)best={e,txt:`${L('จุดศูนย์กลางคลาด')} ${ce.toFixed(2)} ${L('· รัศมีคลาด')} ${re.toFixed(2)} ${L('ซม.')}${cov<300?L(' · ยังไม่ครบวง'):''}`}}return best}
+function checkTask(){const c=task.check;if(!c){toast(L('โหมดวาดอิสระไม่มีการตรวจ ลองเลือกโจทย์ด้านบน'));return}
+  if(c.measure){measureForm();return}
+  const items=[];
+  for(const[n,t]of c.lines||[]){const r=lineErr(t);items.push({n,st:starsOf(r&&r.e),txt:r?r.txt:L('ยังไม่พบเส้นนี้')})}
+  for(const[n,A,B]of c.segs||[]){const r=segErr(v2(A),v2(B));items.push({n,st:starsOf(r&&r.e),txt:r?r.txt:L('ยังไม่พบเส้นนี้')})}
+  if(c.circle){const g=c.circle[1]();const r=circErr(g.c,g.r);items.push({n:c.circle[0],st:starsOf(r&&r.e),txt:r?r.txt:L('ยังไม่พบวงกลม')})}
+  if(c.hex){const o=v2(HEX.o),R=HEX.r*CM,vs=[...Array(6)].map((_,i)=>({x:o.x+R*Math.cos(i*Math.PI/3),y:o.y+R*Math.sin(i*Math.PI/3)}));let found=0,worst=0;for(let i=0;i<6;i++){const r=segErr(vs[i],vs[(i+1)%6]);if(r&&r.e<=5){found++;worst=Math.max(worst,r.e)}}items.push({n:L('ด้านของหกเหลี่ยม'),st:found===6?starsOf(worst):found>=3?1:0,txt:`${L('พบด้านที่ถูกต้อง')} ${found} ${L('จาก 6 ด้าน')}`})}
+  let st=Math.min(...items.map(i=>i.st));const na=userArcs().length;let note='';
+  if(c.arcs&&na<c.arcs&&st>2){st=2;note=`${L('พบรอยวงเวียน')} ${na} ${L('รอย — การสร้างที่ถูกวิธีควรเห็นรอยวงเวียนอย่างน้อย')} ${c.arcs} ${L('รอย')}`}
+  showResult(st,items,note)}
+function measureForm(){const T={A:v2(MA),B:v2(MB),C:v2(MC)};const ans={A:angAt(T.A,T.B,T.C),B:angAt(T.B,T.A,T.C),C:angAt(T.C,T.A,T.B),AB:dist(T.A,T.B)/CM};
+  openModal(`<h3>${L('กรอกค่าที่วัดได้')}</h3><div class="grid2"><label>${L('∠A (องศา)')}<input id="mA" inputmode="decimal"></label><label>${L('∠B (องศา)')}<input id="mB" inputmode="decimal"></label><label>${L('∠C (องศา)')}<input id="mC" inputmode="decimal"></label><label>${L('AB (ซม.)')}<input id="mAB" inputmode="decimal"></label></div>`,
+  [{t:L('ยกเลิก')},{t:L('ตรวจ'),pri:1,fn:()=>{const items=[['∠A','A',2,'°'],['∠B','B',2,'°'],['∠C','C',2,'°'],['AB','AB',0.2,L(' ซม.')]].map(([n,k,tol,u])=>{const v=parseFloat(($('m'+k).value||'').replace(',','.'));const e=isNaN(v)?null:Math.abs(v-ans[k])/tol;return{n,st:e==null?0:e<=0.5?3:e<=1?2:e<=2?1:0,txt:isNaN(v)?L('ยังไม่ได้กรอก'):`${L('คุณตอบ')} ${v}${u} ${L('· ค่าจริง')} ${ans[k].toFixed(k==='AB'?1:0)}${u}`}});showResult(Math.min(...items.map(i=>i.st)),items,'');return true}}])}
+function showResult(st,items,note){const map=starsMap();if(st>(map[task.id]||0)){map[task.id]=st;try{localStorage.setItem('kb-construct-stars',JSON.stringify(map))}catch(e){}}fillSel();updStars();
+  const msg=[L('ยังไม่ถูก ลองดู "ขั้นตอน" แล้วทำใหม่นะ'),L('ใกล้แล้ว! ลองทำให้แม่นขึ้นอีกนิด'),L('ดีมาก! เกือบสมบูรณ์'),L('ยอดเยี่ยม! สร้างได้ถูกต้องแม่นยำ')][st];
+  setTimeout(()=>openModal(`<h3>${L('ผลการตรวจ')}</h3><div class="big">${'★'.repeat(st)}${'☆'.repeat(3-st)}</div><p style="text-align:center;margin:0 0 8px"><b>${msg}</b></p>${items.map(i=>`<div class="res"><span>${L(i.n)}<small>${i.txt}</small></span><span>${'★'.repeat(i.st)}${'☆'.repeat(3-i.st)}</span></div>`).join('')}${note?`<p style="color:#b5530e">${note}</p>`:''}`,[{t:L('ปิด'),pri:1}]),0)}
+function updStars(){const s=starsMap()[task.id]||0;$('stars').textContent=task.check?'★'.repeat(s)+'☆'.repeat(3-s):'';$('checkBtn').style.display=task.check?'':'none'}
+
+/* ================= replay ================= */
+function durOf(s){return s.type==='arc'?Math.max(700,1100*Math.abs(s.sweep)/Math.PI):s.type==='point'?400:900}
+function startReplay(){const seq=shapes.filter(s=>!s.locked);if(!seq.length){toast(L('ยังไม่มีขั้นตอนให้เล่นซ้ำ'));return}closePops();
+  replay={base:shapes.filter(s=>s.locked),seq,i:0,f:0,wait:400,speed:1,paused:false,inst:JSON.stringify(INST),last:performance.now(),partial:null};
+  for(const k in INST)INST[k].on=false;mpts=[];mbox.style.display='none';$('replayBar').style.display='flex';$('rpPause').textContent=L('หยุด');$('rpSpeed').textContent='x1';requestAnimationFrame(stepReplay)}
+function stepReplay(now){if(!replay)return;const dt=Math.min(64,now-replay.last);replay.last=now;const r=replay;
+  if(!r.paused){if(r.wait>0)r.wait-=dt*r.speed;else if(r.i<r.seq.length){r.f+=dt*r.speed/durOf(r.seq[r.i]);if(r.f>=1){r.i++;r.f=0;r.wait=350}}else{endReplay();return}}
+  const cur=r.seq[r.i];comp.on=false;ruler.on=false;r.partial=null;
+  if(cur&&r.wait<=0){const f=r.f;
+    if(cur.type==='seg'){r.partial={...cur,x2:cur.x1+(cur.x2-cur.x1)*f,y2:cur.y1+(cur.y2-cur.y1)*f};const a=Math.atan2(cur.y2-cur.y1,cur.x2-cur.x1),L=Math.hypot(cur.x2-cur.x1,cur.y2-cur.y1);ruler.on=true;ruler.a=a;ruler.len=Math.max(8,Math.min(15,Math.ceil(L/CM)+2))*CM;ruler.x=cur.x1-Math.cos(a)*CM;ruler.y=cur.y1-Math.sin(a)*CM}
+    else if(cur.type==='arc'){r.partial={...cur,sweep:cur.sweep*f};comp.on=true;comp.cx=cur.cx;comp.cy=cur.cy;comp.r=cur.r;comp.a=cur.a0+cur.sweep*f}
+    else if(cur.type==='path')r.partial={...cur,pts:cur.pts.slice(0,Math.max(1,Math.ceil(cur.pts.length*f)))};
+    else if(f>0.4)r.partial=cur}
+  show(`${L('ขั้นที่')} ${Math.min(r.i+1,r.seq.length)} / ${r.seq.length}`);draw();requestAnimationFrame(stepReplay)}
+function endReplay(){if(!replay)return;const sv=JSON.parse(replay.inst);for(const k in INST)Object.assign(INST[k],sv[k]);replay=null;$('replayBar').style.display='none';hide();draw()}
+$('rpPause').onclick=()=>{if(!replay)return;replay.paused=!replay.paused;$('rpPause').textContent=replay.paused?L('เล่นต่อ'):L('หยุด')};
+$('rpSpeed').onclick=()=>{if(!replay)return;replay.speed=replay.speed===1?2:replay.speed===2?0.5:1;$('rpSpeed').textContent='x'+replay.speed};
+$('rpStop').onclick=endReplay;
+
+/* ================= UI ================= */
+function toast(t){const el=$('toast');el.textContent=t;el.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>el.style.display='none',2200)}
+function openModal(html,btns){$('mBody').innerHTML=html;const bx=$('mBtns');bx.innerHTML='';for(const b of btns){const e=document.createElement('button');e.textContent=b.t;if(b.pri)e.className='pri';e.onclick=()=>{if(b.fn&&b.fn()===true)return;$('modal').style.display='none'};bx.appendChild(e)}$('modal').style.display='flex';const inp=$('mBody').querySelector('input');if(inp)setTimeout(()=>inp.focus(),50)}
+$('modal').addEventListener('click',e=>{if(e.target.id==='modal')$('modal').style.display='none'});
+function rename(s){openModal(`<h3>${L('เปลี่ยนชื่อจุด')}</h3><input id="rnIn" maxlength="4" value="${s.label.replace(/[<>"&]/g,'')}">`,[{t:L('ลบจุดนี้'),fn:()=>{push();shapes=shapes.filter(x=>x!==s);save();draw()}},{t:L('ยกเลิก')},{t:L('บันทึก'),pri:1,fn:()=>{const v=$('rnIn').value.trim();if(!v)return;if(shapes.some(x=>x!==s&&x.type==='point'&&x.label===v)){toast(L('ชื่อนี้มีอยู่แล้ว'));return true}push();s.label=v;save();draw()}}])}
+function updButtons(){document.querySelectorAll('[data-tool]').forEach(b=>b.classList.toggle('on',b.dataset.tool===tool));document.querySelectorAll('[data-inst]').forEach(b=>b.classList.toggle('on',INST[b.dataset.inst].on&&!replay));$('styleDot').style.background=color}
+document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=e=>{const t=b.dataset.tool;if((t==='erase'||t==='mark')&&(tool===t||!seenOpt[t])){seenOpt[t]=1;tool=t;draw();e.stopPropagation();openOpt(t,b);return}tool=t;snapMark=null;if(tool!=='measure'){mpts=[];mbox.style.display='none'}else updMeasure();closePops();draw()});
+function placeInst(k){const c=viewCenter();const o=INST[k];o.a=0;
+  if(k==='ruler'){o.len=rulerLen();o.x=Math.max(c.x-o.len/2-0.6*CM,toW(0,0).x+1*CM);o.y=c.y+3.2*CM}
+  if(k==='comp'){o.cx=c.x-2*CM;o.cy=c.y+1.5*CM}
+  if(k==='prot'){o.x=c.x+1*CM;o.y=c.y-0.5*CM}
+  if(k==='sq45'){o.x=c.x+0.5*CM;o.y=c.y+2.5*CM}
+  if(k==='sq60'){o.x=c.x-5*CM;o.y=c.y+2.5*CM}}
+document.querySelectorAll('[data-inst]').forEach(b=>b.onclick=()=>{if(replay)return;const k=b.dataset.inst;INST[k].on=!INST[k].on;if(INST[k].on)placeInst(k);closePops();draw()});
+$('undoB').onclick=undo;$('redoB').onclick=redo;
+$('zin').onclick=()=>zoomAt(1.25,W/2,H/2);$('zout').onclick=()=>zoomAt(0.8,W/2,H/2);$('zfit').onclick=fit;
+const stepsEl=$('steps');
+$('stepBtn').onclick=()=>{stepsEl.classList.toggle('show');$('stepBtn').classList.toggle('pri',stepsEl.classList.contains('show'));setTimeout(resize,0)};
+$('checkBtn').onclick=checkTask;$('replayBtn').onclick=startReplay;
+// popovers
+function closePops(){document.querySelectorAll('.pop').forEach(p=>p.style.display='none')}
+function openPop(pop,btn){const open=pop.style.display==='block';closePops();if(open)return;pop.style.display='block';const r=btn.getBoundingClientRect(),pw=pop.offsetWidth,ph=pop.offsetHeight;let x=Math.min(window.innerWidth-pw-8,Math.max(8,r.left+r.width/2-pw/2)),y=r.top-ph-8;if(y<8)y=r.bottom+8;if(r.left<120&&window.innerWidth>window.innerHeight){x=r.right+8;y=Math.min(window.innerHeight-ph-8,Math.max(8,r.top-ph/2))}pop.style.left=x+'px';pop.style.top=y+'px'}
+$('optPop').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.em)eraseMode=b.dataset.em;if(b.dataset.mk)markKind=b.dataset.mk;if(b.dataset.e)eraseR=+b.dataset.e;updLabels();closePops();draw()});
+$('styleBtn').onclick=e=>{e.stopPropagation();openPop($('stylePop'),$('styleBtn'))};
+$('menuBtn').onclick=e=>{e.stopPropagation();openPop($('menuPop'),$('menuBtn'))};
+document.addEventListener('click',e=>{if(!e.target.closest('.pop')&&!e.target.closest('#styleBtn')&&!e.target.closest('#menuBtn')&&!e.target.closest('[data-tool]'))closePops()});
+$('sws').innerHTML=COLORS.map(c=>`<button class="sw" data-c="${c}" style="background:${c}${L('" aria-label="สี')} ${c}"></button>`).join('');
+$('wseg').innerHTML=[1.5,3,5].map((w,i)=>`<button data-w="${w}${L('" aria-label="ความหนา')} ${i+1}"><svg width="40" height="12"><line x1="4" y1="6" x2="36" y2="6" stroke="currentColor" stroke-width="${w}" stroke-linecap="round"/></svg></button>`).join('');
+function updStyle(){document.querySelectorAll('[data-d]').forEach(b=>b.classList.toggle('on',(b.dataset.d==='1')===dash));document.querySelectorAll('[data-c]').forEach(b=>b.classList.toggle('on',b.dataset.c===color));document.querySelectorAll('[data-w]').forEach(b=>b.classList.toggle('on',+b.dataset.w===lw));document.querySelectorAll('[data-e]').forEach(b=>b.classList.toggle('on',+b.dataset.e===eraseR));$('styleDot').style.background=color}
+$('stylePop').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.c)color=b.dataset.c;if(b.dataset.w)lw=+b.dataset.w;if(b.dataset.e)eraseR=+b.dataset.e;if(b.dataset.d)dash=b.dataset.d==='1';updStyle();draw()});
+$('menuPop').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const m=b.dataset.m;closePops();
+  if(m==='settings')openSettings();
+  if(m==='save')savePng();
+  if(m==='hideall'){for(const k in INST)INST[k].on=false;draw()}
+  if(m==='reset')openModal(L('<h3>เริ่มโจทย์นี้ใหม่?</h3><p>เส้นที่วาดไว้ทั้งหมดจะถูกลบ (กด "ย้อน" เพื่อเอากลับได้)</p>'),[{t:L('ยกเลิก')},{t:L('เริ่มใหม่'),pri:1,fn:()=>{push();shapes=task.given();save();draw()}}])});
+$('helpBtn').onclick=()=>openModal(`<div class="help"><h3>${L('วิธีใช้')}</h3>
+<h4>${L('ไม้บรรทัด · ไม้ฉาก · โปรแทรกเตอร์')}</h4><ul><li>${L('ลากตัวเครื่องมือเพื่อย้าย ลากปุ่มวงกลม ⟳ เพื่อหมุน')}</li><li><b>${L('ใช้ 2 นิ้วจับ')}</b>${L('เครื่องมือ เพื่อย้ายและหมุนไปพร้อมกันตามใจ')}</li><li>${L('เครื่องมือจะดูดเข้าหาจุด และหมุนดูดเข้ามุม 15° หรือแนวที่ผ่านจุด')}</li><li>${L('เลือก')} <b>${L('เส้นตรง')}</b> ${L('แล้วลากชิดขอบเครื่องมือ เพื่อลากเส้นตามขอบ (บอกความยาว)')}</li><li>${L('ไม้ฉากจะ')} <b>${L('ติดขอบไม้บรรทัด')}</b> ${L('เมื่อหมุนให้ขนานกัน แล้วเลื่อนไปตามขอบเพื่อลากเส้นขนานได้')}</li></ul>
+<h4>${L('วงเวียน')}</h4><ul><li>${L('ลาก')} <b>${L('ขาเข็ม')}</b> ${L('เพื่อย้าย · ลาก')} <b>${L('ปลายดินสอ')}</b> ${L('เพื่อกางรัศมี')}</li><li>${L('ลาก')} <b>${L('ด้ามจับสีส้ม')}</b> ${L('ด้านบนเพื่อหมุนเขียนส่วนโค้ง')}</li><li>${L('แตะ')} <b>${L('รูปกุญแจ')}</b> ${L('เพื่อล็อกรัศมี (ลากปลายดินสอได้โดยรัศมีไม่เปลี่ยน)')}</li></ul>
+<h4>${L('จุดและการวัด')}</h4><ul><li><b>${L('จุด')}</b>${L(': แตะใกล้จุดตัด จุดจะดูดเข้าตำแหน่งตรงพอดี')}</li><li>${L('เครื่องมือ')} <b>${L('เลื่อน')}</b>${L(': ลากจุดเพื่อย้าย แตะจุดเพื่อเปลี่ยนชื่อหรือลบ ลากพื้นที่ว่างเพื่อเลื่อนจอ')}</li><li><b>${L('วัดเร็ว')}</b>${L(': แตะ 2 จุดวัดระยะ แตะ 3 จุดวัดมุม')}</li></ul>
+<h4>${L('เครื่องหมาย · ระบายสี · ข้อความ')}</h4><ul><li><b>${L('เครื่องหมาย')}</b>${L(': แตะปุ่มอีกครั้งเพื่อเลือกแบบ — มุมฉาก/ส่วนโค้งมุม ให้แตะ')}<b>${L('ด้านในมุมใกล้จุดยอด')}</b> ${L('· ขีดด้านเท่า/ลูกศรขนาน ให้แตะ')}<b>${L('บนเส้น')}</b> ${L('(วางกลางช่วงระหว่างจุดให้เอง)')}</li><li><b>${L('ระบายสี')}</b>${L(': แตะในพื้นที่ที่มีเส้นล้อมรอบปิด')}</li><li><b>${L('ข้อความ')}</b>${L(': แตะที่ว่างเพื่อพิมพ์ แตะข้อความเดิมเพื่อแก้ · ใช้ "เลื่อน" ลากย้ายข้อความ')}</li></ul>
+<h4>${L('ลบ · สี · ตรวจ')}</h4><ul><li><b>${L('ยางลบ')}</b>${L(': แตะปุ่มอีกครั้งเพื่อเลือก ลบทั้งเส้น (แตะ) หรือลบบางส่วน (ลากผ่าน) และขนาดยางลบ')}</li><li><b>${L('สี/ขนาด')}</b>${L(': สี ความหนา และเส้นทึบ/เส้นประ')}</li><li><b>${L('แว่นขยาย')}</b> ${L('โผล่เหนือนิ้วตอนวางจุดหรือกางวงเวียน (ปิดได้ใน ⋯ → ตั้งค่า)')}</li><li><b>${L('ตรวจคำตอบ')}</b> ${L('ให้ดาว 1–3 ดวงตามความแม่นยำ ·')} <b>${L('เล่นซ้ำ')}</b> ${L('แสดงการสร้างทีละขั้น')}</li><li>${L('ใช้ 2 นิ้วบนพื้นที่ว่างเพื่อซูม')}</li></ul></div>`,[{t:L('เข้าใจแล้ว'),pri:1}]);
+const seenOpt={};
+const MARKS=[['right','มุมฉาก','<path d="M4 18h22M4 18V2" stroke="currentColor" stroke-width="2" fill="none"/><path d="M4 12h6v6" stroke="currentColor" stroke-width="2" fill="none"/>'],['ang1','มุม 1 เส้น','<path d="M4 18h24M4 18l16-14" stroke="currentColor" stroke-width="2" fill="none"/><path d="M13 18a9 9 0 0 0-2.3-6" stroke="currentColor" stroke-width="2" fill="none"/>'],['ang2','มุม 2 เส้น','<path d="M4 18h24M4 18l16-14" stroke="currentColor" stroke-width="2" fill="none"/><path d="M12 18a8 8 0 0 0-2-5.3M15.5 18a11.5 11.5 0 0 0-2.9-7.6" stroke="currentColor" stroke-width="2" fill="none"/>'],['tick1','ด้านเท่า 1','<path d="M2 11h26M15 5v12" stroke="currentColor" stroke-width="2"/>'],['tick2','ด้านเท่า 2','<path d="M2 11h26M13 5v12M17 5v12" stroke="currentColor" stroke-width="2"/>'],['tick3','ด้านเท่า 3','<path d="M2 11h26M11 5v12M15 5v12M19 5v12" stroke="currentColor" stroke-width="2"/>'],['par1','ขนาน 1','<path d="M2 11h26M12 6l5 5-5 5" stroke="currentColor" stroke-width="2" fill="none"/>'],['par2','ขนาน 2','<path d="M2 11h26M9 6l5 5-5 5M15 6l5 5-5 5" stroke="currentColor" stroke-width="2" fill="none"/>'],['ang3','มุม 3 เส้น','<path d="M4 18h24M4 18l16-14" stroke="currentColor" stroke-width="2" fill="none"/><path d="M10 18a6 6 0 0 0-1.5-4M13 18a9 9 0 0 0-2.3-6M16 18a12 12 0 0 0-3-8" stroke="currentColor" stroke-width="2" fill="none"/>']];
+function openOpt(t,btn){const pop=$('optPop');if(t==='mark')pop.innerHTML=L('<h4>เลือกเครื่องหมาย</h4><div class="opts">')+MARKS.map(([k,n,svg])=>`<button data-mk="${k}" class="${k===markKind?'on':''}"><svg viewBox="0 0 30 22">${svg}</svg>${L(n)}</button>`).join('')+'</div>';
+  else pop.innerHTML=L('<h4>แบบยางลบ</h4><div class="seg"><button data-em="whole" class="')+(eraseMode==='whole'?'on':'')+L('">ลบทั้งเส้น</button><button data-em="part" class="')+(eraseMode==='part'?'on':'')+L('">ลบบางส่วน</button></div><h4>ขนาดยางลบ (ลบบางส่วน)</h4><div class="seg">')+[[10,L('เล็ก')],[16,L('กลาง')],[26,L('ใหญ่')]].map(([r,n])=>`<button data-e="${r}" class="${r===eraseR?'on':''}">${n}</button>`).join('')+'</div>';
+  pop.style.display='none';openPop(pop,btn)}
+function updLabels(){$('eraseLbl').textContent=(eraseMode==='whole'?L('ลบทั้งเส้น'):L('ลบบางส่วน'))+' ▾'}
+function rulerLen(){return SET.ruler==='auto'?Math.max(8,Math.min(15,Math.floor((W/view.s)/CM-3)))*CM:SET.ruler*CM}
+function openSettings(){const seg=(k,opts)=>`<div class="seg" data-set="${k}">${opts.map(([v,n])=>`<button data-v="${v}" class="${String(SET[k])===String(v)?'on':''}">${n}</button>`).join('')}</div>`;
+  openModal(`<h3>${L('ตั้งค่า')}</h3><h4 style="margin:6px 0">${L('พื้นกระดาษ')}</h4>${seg('paper',[['grid',L('ตาราง')],['dots',lang==='en'?'Dots':'จุด'],['plain',L('เปล่า')],['yellow',L('เหลือง')]])}<h4 style="margin:6px 0">${L('ความยาวไม้บรรทัด')}</h4>${seg('ruler',[['auto',L('อัตโนมัติ')],[10,'10'],[15,'15'],[20,'20'],[30,L('30 ซม.')]])}<h4 style="margin:6px 0">${L('แว่นขยายใต้นิ้ว')}</h4>${seg('loupe',[[true,L('เปิด')],[false,L('ปิด')]])}`,[{t:L('เสร็จ'),pri:1}]);
+  $('mBody').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;const k=b.parentElement.dataset.set;let v=b.dataset.v;if(k==='ruler'&&v!=='auto')v=+v;if(k==='loupe')v=v==='true';SET[k]=v;saveSet();b.parentElement.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));if(k==='ruler'&&ruler.on){ruler.len=rulerLen()}draw()}}
+function textBox(s){ctx.save();ctx.font=`600 ${s.size}px Sarabun,system-ui,sans-serif`;const w=ctx.measureText(s.text).width;ctx.restore();return{x0:s.x,x1:s.x+w,y0:s.y-s.size*0.6,y1:s.y+s.size*0.6}}
+function textHit(s,p){const b=textBox(s),m=6/view.s;return p.x>=b.x0-m&&p.x<=b.x1+m&&p.y>=b.y0-m&&p.y<=b.y1+m}
+function editText(t,p){const sizes=[[14,L('เล็ก')],[20,L('กลาง')],[30,L('ใหญ่')]];let size=t?t.size:20;const esc=v=>String(v).replace(/[<>"&]/g,'');
+  openModal(`<h3>${t?L('แก้ข้อความ'):L('เพิ่มข้อความ')}</h3><input id="txIn" maxlength="60" value="${t?esc(t.text):''}${L('" placeholder="เช่น AB = 5 ซม.">')}<div class="seg" id="txSz" style="margin-top:8px">${sizes.map(([v,n])=>`<button data-sz="${v}" class="${v===size?'on':''}">${n}</button>`).join('')}</div>`,
+  [...(t?[{t:L('ลบ'),fn:()=>{push();shapes=shapes.filter(x=>x!==t);save();draw()}}]:[]),{t:L('ยกเลิก')},{t:L('บันทึก'),pri:1,fn:()=>{const v=$('txIn').value.trim();if(!v)return;push();if(t){t.text=v;t.size=size}else shapes.push({type:'text',x:p.x,y:p.y,text:v,size,color});save();draw()}}]);
+  $('txSz').onclick=e=>{const b=e.target.closest('button');if(!b)return;size=+b.dataset.sz;$('txSz').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))}}
+function subSegMid(s,p){const dx=s.x2-s.x1,dy=s.y2-s.y1,L2=dx*dx+dy*dy,L=Math.sqrt(L2);const tOf=q=>((q.x-s.x1)*dx+(q.y-s.y1)*dy)/L2;const ts=[0,1];for(const q of [...keyPoints(),...intersections()]){const t=tOf(q);if(t>0.001&&t<0.999&&Math.abs((q.x-s.x1)*dy-(q.y-s.y1)*dx)/L<1)ts.push(t)}ts.sort((a,b)=>a-b);const t=Math.max(0,Math.min(1,tOf(p)));let a=0,b=1;for(let i=1;i<ts.length;i++)if(t<=ts[i]){a=ts[i-1];b=ts[i];break}const m=(a+b)/2;return{x:s.x1+dx*m,y:s.y1+dy*m,ang:Math.atan2(dy,dx)}}
+function addMark(p){const k=markKind;
+  if(k.startsWith('tick')||k.startsWith('par')){let best=null,bd=18/view.s;for(const s of shapes)if(s.type==='seg'){const d=dist(projSeg(s,p),p);if(d<bd){bd=d;best=s}}if(!best){toast(L('แตะบนเส้นตรงที่ต้องการใส่เครื่องหมาย'));return}const m=subSegMid(best,p);push();shapes.push({type:k.startsWith('tick')?'tick':'arrow',x:m.x,y:m.y,ang:m.ang,n:+k.slice(-1),color,w:2});save();draw();return}
+  let V=null,bd=70/view.s;for(const q of [...keyPoints(),...intersections()]){const d=dist(p,q);if(d<bd){bd=d;V=q}}if(!V){toast(L('แตะด้านในมุม ใกล้จุดยอดของมุม'));return}
+  const tol=2,dirs=[];const add=a=>{if(!dirs.some(d=>Math.abs(nrm(d-a))<0.5*DEG))dirs.push(a)};
+  for(const s of shapes){if(s.type!=='seg')continue;const A={x:s.x1,y:s.y1},B={x:s.x2,y:s.y2};if(dist(A,B)<tol)continue;const ab=Math.atan2(B.y-A.y,B.x-A.x);if(dist(V,A)<tol)add(ab);else if(dist(V,B)<tol)add(ab+Math.PI);else if(dist(projSeg(s,V),V)<tol){add(ab);add(ab+Math.PI)}}
+  if(dirs.length<2){toast(L('ไม่พบแขนของมุมที่จุดนี้'));return}
+  const th=Math.atan2(p.y-V.y,p.x-V.x);let lo=null,hi=null,dlo=1e9,dhi=1e9;for(const d of dirs){const a=mod(th-d,TAU),b=mod(d-th,TAU);if(a<dlo){dlo=a;lo=d}if(b<dhi){dhi=b;hi=d}}
+  const sw=mod(hi-lo,TAU)||TAU;push();shapes.push({type:'angmark',x:V.x,y:V.y,a1:lo,sw,right:k==='right',n:k==='right'?1:+k.slice(-1),color,w:2});save();draw();
+  if(k==='right'&&Math.abs(sw-Math.PI/2)>1.5*DEG)toast(L('มุมนี้ไม่ใช่ 90° (วัดได้ ')+(sw/DEG).toFixed(1)+'°)')}
+function hexToRgb(h){const n=parseInt(h.slice(1),16);return[(n>>16)&255,(n>>8)&255,n&255]}
+function makeFill(p){const vb=toW(0,0),ve=toW(W,H);const R=Math.max(12*CM,Math.max(ve.x-vb.x,ve.y-vb.y));const sc=Math.min(1.5,1800/(2*R)),N=Math.ceil(2*R*sc),x0=p.x-R,y0=p.y-R;
+  const oc=document.createElement('canvas');oc.width=oc.height=N;const g=oc.getContext('2d');g.setTransform(sc,0,0,sc,-x0*sc,-y0*sc);g.strokeStyle='#000';g.lineWidth=2.4/sc;g.lineCap='round';
+  for(const s of shapes){g.beginPath();if(s.type==='seg'){g.moveTo(s.x1,s.y1);g.lineTo(s.x2,s.y2)}else if(s.type==='arc')g.arc(s.cx,s.cy,s.r,s.a0,s.a0+s.sweep,s.sweep<0);else if(s.type==='path')s.pts.forEach((q,i)=>i?g.lineTo(q.x,q.y):g.moveTo(q.x,q.y));else continue;g.stroke()}
+  const d=g.getImageData(0,0,N,N).data,NN=N*N,wall=new Uint8Array(NN);for(let i=0;i<NN;i++)wall[i]=d[i*4+3]>40?1:0;
+  const sx=Math.floor((p.x-x0)*sc),sy=Math.floor((p.y-y0)*sc),st=sy*N+sx;if(wall[st]){toast(L('แตะในพื้นที่ว่างที่มีเส้นล้อมรอบ'));return}
+  const fl=new Uint8Array(NN),stack=new Int32Array(NN);let sp=0;stack[sp++]=st;fl[st]=1;let bx0=sx,bx1=sx,by0=sy,by1=sy;
+  while(sp){const i=stack[--sp],x=i%N,y=(i/N)|0;if(x===0||y===0||x===N-1||y===N-1){toast(L('พื้นที่ยังไม่ปิด — ลากเส้นให้ล้อมรอบก่อนระบายสี'));return}if(x<bx0)bx0=x;if(x>bx1)bx1=x;if(y<by0)by0=y;if(y>by1)by1=y;for(const j of [i-1,i+1,i-N,i+N])if(!fl[j]&&!wall[j]){fl[j]=1;stack[sp++]=j}}
+  bx0=Math.max(0,bx0-3);by0=Math.max(0,by0-3);bx1=Math.min(N-1,bx1+3);by1=Math.min(N-1,by1+3);const w=bx1-bx0+1,h=by1-by0+1;
+  const out=document.createElement('canvas');out.width=w;out.height=h;const og=out.getContext('2d'),im=og.createImageData(w,h);const[r,gg,b]=hexToRgb(color);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=(y+by0)*N+(x+bx0);let on=fl[i];if(!on&&wall[i]){for(let dy=-2;dy<=2&&!on;dy++)for(let dx=-2;dx<=2;dx++){const j=i+dy*N+dx;if(j>=0&&j<NN&&fl[j]){on=1;break}}}if(on){const o=(y*w+x)*4;im.data[o]=r;im.data[o+1]=gg;im.data[o+2]=b;im.data[o+3]=255}}
+  og.putImageData(im,0,0);push();shapes.push({type:'fill',x:x0+bx0/sc,y:y0+by0/sc,w:w/sc,h:h/sc,src:out.toDataURL('image/png'),color});save();draw()}
+function fillHit(s,p){if(p.x<s.x||p.y<s.y||p.x>s.x+s.w||p.y>s.y+s.h)return false;const im=getImg(s.src);if(!im.complete||!im.naturalWidth)return true;let d=FD.get(s.src);if(!d){const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;const g=c.getContext('2d');g.drawImage(im,0,0);d=g.getImageData(0,0,c.width,c.height);FD.set(s.src,d)}const ix=Math.min(d.width-1,Math.floor((p.x-s.x)/s.w*d.width)),iy=Math.min(d.height-1,Math.floor((p.y-s.y)/s.h*d.height));return d.data[(iy*d.width+ix)*4+3]>0}
+function loadTask(i){if(replay)endReplay();task=TASKS[i];$('taskText').innerHTML=L(task.text);stepsEl.innerHTML=task.steps.map(s=>'<li>'+L(s)+'</li>').join('');
+  let saved=null;try{saved=localStorage.getItem('kb-construct-'+task.id)}catch(e){}
+  shapes=saved?JSON.parse(saved):task.given();hist=[];fut=[];mpts=[];mbox.style.display='none';fillSel();updStars();setTimeout(()=>{resize();fit()},0)}
+sel.onchange=()=>loadTask(+sel.value);
+function savePng(){const c=document.createElement('canvas');c.width=cv.width;c.height=cv.height;const g=c.getContext('2d');g.drawImage(cv,0,0);g.font=`600 ${14*DPR}px system-ui`;g.fillStyle='rgba(31,95,209,.8)';g.fillText('KruBoy',12*DPR,c.height-12*DPR);
+  if(window.Android&&Android.begin){try{const name='KruBoy-construct-'+Date.now()+'.png',b64=c.toDataURL('image/png').split(',')[1];Android.begin(name);for(let i=0;i<b64.length;i+=48000)Android.chunk(name,b64.slice(i,i+48000));Android.finish(name,'image/png');toast(L('บันทึกรูปลงโฟลเดอร์ Download แล้ว'));return}catch(e){}}
+  openModal(L('<h3>บันทึกรูปภาพ</h3><p>กดค้างที่รูป (หรือคลิกขวา) แล้วเลือกบันทึกรูป</p><img id="shotImg" alt="ภาพงานสร้างรูปเรขาคณิต">'),[{t:L('ปิด'),pri:1}]);$('shotImg').src=c.toDataURL('image/png')}
+window.addEventListener('resize',resize);
+new ResizeObserver(resize).observe($('stage'));
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'){if(e.key==='Enter'){const b=$('mBtns').querySelector('.pri');if(b)b.click()}return}if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();e.shiftKey?redo():undo()}if((e.ctrlKey||e.metaKey)&&e.key==='y'){e.preventDefault();redo()}});
+function applyLang(){document.documentElement.lang=lang;$('langBtn').textContent=lang==='en'?'ไทย':'EN';document.querySelectorAll('[data-i]').forEach(el=>{if(el.dataset.th===undefined)el.dataset.th=el.innerHTML;el.innerHTML=L(el.dataset.th)});document.title=lang==='en'?'KruBoy Geometric Constructions':'KruBoy สร้างรูปเรขาคณิต';updLabels();$('taskText').innerHTML=L(task.text);stepsEl.innerHTML=task.steps.map(s=>'<li>'+L(s)+'</li>').join('');fillSel();updStars();if(replay)$('rpPause').textContent=replay.paused?L('เล่นต่อ'):L('หยุด');if(tool==='measure')updMeasure();closePops();draw()}
+$('langBtn').onclick=()=>{lang=lang==='en'?'th':'en';try{localStorage.setItem('kb-construct-lang',lang)}catch(e){}applyLang()};
+updStyle();updLabels();loadTask(0);applyLang();
+window.onAndroidBack=()=>{if(replay){endReplay();return true}if($('modal').style.display==='flex'){$('modal').style.display='none';return true}if([...document.querySelectorAll('.pop')].some(p=>p.style.display==='block')){closePops();return true}if(action){cancel();return true}return false};
+window.onAndroidPause=()=>{if(replay&&!replay.paused){replay.paused=true;$('rpPause').textContent=L('เล่นต่อ')}save()};
+window.__kb={SET,makeFill,addMark,setMark:k=>markKind=k,setErase:m=>eraseMode=m,INST,comp,ruler,prot,view,cGeom,rHandle,sqHandle,sqEdges,checkTask,get shapes(){return shapes},set shapes(v){shapes=v},get replay(){return replay}};
+}
+</script>
+</body>
+</html>
